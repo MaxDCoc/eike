@@ -387,7 +387,7 @@ function Hoy({ lista, e, f, nombre, setNombre }: {
 function Mando({ lista, f, puede, alMover }: { lista: Modelo; f: Foto; puede: boolean; alMover: () => void }) {
   const sigue = quienSigue(f)
   const adentro = f.turnos.find((t) => t.estado === 'adentro')
-  const ultimoToque = useRef(0)
+  const ultimoToque = useRef(-Infinity)
   const mover = (accion: () => Promise<void>) => {
     // Un doble toque sin querer haría pasar a dos.
     if (performance.now() - ultimoToque.current < 600) return

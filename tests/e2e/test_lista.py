@@ -255,6 +255,15 @@ def test_deshacer_y_cancelar(lista, jornada):
     llego_al_servidor(lista, jornada, 0)
 
 
+def test_el_primer_toque_vale_aunque_la_pagina_recien_se_abra(lista):
+    anotar(lista, "Ana")
+    expect(lista.get_by_text("Todo guardado")).to_be_visible()
+    lista.add_init_script("performance.now = () => 100")
+    lista.reload()
+    lista.get_by_role("button", name="Siguiente").click()
+    expect(lista.locator(".mando .numero")).to_have_text("1")
+
+
 def test_un_doble_toque_en_siguiente_no_saltea_a_nadie(lista):
     for nombre in ("Ana", "Beto", "Carla"):
         anotar(lista, nombre)
