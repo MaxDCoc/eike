@@ -1,0 +1,20 @@
+# Entorno y secretos
+.env
+.venv/
+# Datos locales: base de prueba, reloj simulado
+.datos/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+# Node y lo que genera Vite
+node_modules/
+turnos/static/turnos/lista/
+# Lo que junta collectstatic
+/estaticos/
+# Pruebas en navegador
+test-results/
+# Trabajo de los asistentes
+.superpowers/
