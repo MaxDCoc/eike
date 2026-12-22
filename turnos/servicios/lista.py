@@ -9,13 +9,14 @@ from datetime import datetime, time
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
 from django.utils import timezone
 
 from turnos.dominio.confirmacion import estado_publico, lista_habilitada
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Agenda, Cupo, Jornada, OperacionAplicada, Turno, en_argentina
-from turnos.servicios.jornadas import bloquear
+from turnos.servicios.cupos import reparto
+from turnos.servicios.jornadas import CUPOS_MAXIMOS, bloquear
 from turnos.servicios.turnos import activos, libres_fila, limpiar_nombre, mover
 
 
@@ -90,9 +91,13 @@ def foto(jornada: Jornada, ahora: datetime, equipo: UUID | None = None) -> dict:
             for t in activos(jornada.id).order_by("cupo__numero")
         ],
         "libres_fila": [],
+        # Para sumar a alguien al final, y para que la lista muestre cuántos se están ofreciendo en la app.
+        "ultimo": jornada.cupo_set.exclude(canal=Cupo.Canal.BAJA).aggregate(n=Max("numero"))["n"] or 0,
+        "libres_app": 0,
     }
     if not jornada.no_atiende_en:
         datos["libres_fila"] = list(libres_fila(jornada, ahora).values_list("numero", flat=True))
+        datos["libres_app"] = reparto(jornada, ahora).libres_app
         if habilitada and la_lleva and es_hoy:
             datos["codigo_mostrador"] = jornada.codigo_mostrador
     return datos
@@ -118,13 +123,33 @@ def _otro_lugar(jornada: Jornada, ahora: datetime, ya_dichos: set[int]) -> Cupo:
     """
     if cupo := libres_fila(jornada, ahora).exclude(numero__in=ya_dichos).first():
         return cupo
-    ultimo = jornada.cupo_set.order_by("-numero").values_list("numero", flat=True).first() or 0
-    return Cupo.objects.create(jornada=jornada, numero=ultimo + 1, canal=Cupo.Canal.FILA)
+    return Cupo.objects.create(
+        jornada=jornada, numero=max(ultimo_numero(jornada), *ya_dichos, 0) + 1, canal=Cupo.Canal.FILA
+    )
+
+
+def ultimo_numero(jornada: Jornada) -> int:
+    return jornada.cupo_set.aggregate(n=Max("numero"))["n"] or 0
+
+
+def _pedido(jornada: Jornada, numero: int) -> Cupo | None:
+    """El lugar con el número que la secretaria ya le dijo a la persona.
+
+    Si no está, es uno que ella sumó al final, o uno que se sacó mientras no había internet: se crea.
+    """
+    if cupo := jornada.cupo_set.filter(numero=numero).first():
+        if cupo.canal == Cupo.Canal.BAJA:
+            cupo.canal = Cupo.Canal.FILA
+            cupo.save(update_fields=["canal"])
+        return cupo
+    if 1 <= numero <= ultimo_numero(jornada) + CUPOS_MAXIMOS:
+        return Cupo.objects.create(jornada=jornada, numero=numero, canal=Cupo.Canal.FILA)
+    return None
 
 
 def _anotar(jornada: Jornada, op: Operacion, ahora: datetime, ya_dichos: set[int]) -> Resultado:
     nombre = limpiar_nombre(op.nombre)
-    pedido = jornada.cupo_set.filter(numero=op.numero).first()
+    pedido = _pedido(jornada, op.numero)
     estado, cambio = "ok", {}
     if jornada.no_atiende_en:
         cupo = pedido or _otro_lugar(jornada, ahora, ya_dichos)

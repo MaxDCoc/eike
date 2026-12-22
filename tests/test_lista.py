@@ -7,6 +7,7 @@ from tests.ayudas import a_las, crear_cuenta
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Turno
 from turnos.servicios import lista as s
+from turnos.servicios.cupos import cambiar_cupos
 from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.turnos import anotar_en_mostrador, tomar_por_app
 
@@ -263,3 +264,42 @@ def test_sin_contestar_la_lista_viaja_igual_por_si_se_corta_internet(jornada):
     assert f["libres_fila"]
     # El código no: mientras no se contesta, nadie se anota desde el mostrador.
     assert f["codigo_mostrador"] == ""
+
+
+# --- Sumar a alguien cuando ya no quedan números ---
+
+
+def test_uno_mas_sale_con_el_numero_que_se_le_dijo(hoy):
+    aplicar(hoy, *[anotar(n, f"V{n}") for n in range(1, 13)])
+    r = aplicar(hoy, anotar(13, "Juan"), anotar(14, "Ema"))
+    assert [(x.estado, x.numero) for x in r] == [("ok", 13), ("ok", 14)]
+    aplicar(hoy, pasar(13), pasar(14))
+    hoy.refresh_from_db()
+    assert hoy.numero_actual == 14
+
+
+def test_el_que_choca_no_pisa_a_uno_que_se_sumo(hoy):
+    aplicar(hoy, *[anotar(n, f"V{n}") for n in range(1, 13)], equipo=uuid4())
+    r = aplicar(hoy, anotar(12, "Beto"), anotar(13, "Juan"))
+    assert [(x.estado, x.numero) for x in r] == [("cambio_numero", 14), ("ok", 13)]
+
+
+@pytest.mark.parametrize("numero", [0, 999])
+def test_un_numero_disparatado_no_se_crea(hoy, numero):
+    [r] = aplicar(hoy, anotar(numero, "Juan"))
+    assert (r.estado, r.numero) == ("cambio_numero", 1)
+
+
+def test_si_sacaron_ese_numero_igual_se_respeta_lo_dicho(hoy):
+    cambiar_cupos(hoy.id, 5, 0, AHORA)
+    [r] = aplicar(hoy, anotar(12, "Juan"))
+    assert (r.estado, r.numero) == ("ok", 12)
+    [r] = aplicar(hoy, anotar(1, "Ema"))
+    assert r.estado == "ok"
+
+
+def test_la_foto_dice_hasta_que_numero_hay_y_cuantos_tiene_la_app(hoy):
+    cambiar_cupos(hoy.id, 14, 3, AHORA)
+    hoy.refresh_from_db()
+    f = s.foto(hoy, AHORA, EQUIPO)
+    assert (f["ultimo"], f["libres_app"], f["libres_fila"]) == (14, 3, list(range(1, 12)))

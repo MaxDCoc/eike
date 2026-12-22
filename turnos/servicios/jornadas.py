@@ -31,6 +31,18 @@ def _correr(hora: time, minutos: int) -> time:
     return time(total // 60, total % 60)
 
 
+def validar_cupos(agenda: Agenda, total: int, app: int, con_minimo: bool = True) -> None:
+    if not 1 <= total <= CUPOS_MAXIMOS or app < 0:
+        raise ErrorDeNegocio("cupos_invalidos", f"Los cupos van de 1 a {CUPOS_MAXIMOS}.")
+    minimo = agenda.minimo_para_la_fila(total)
+    if con_minimo and total - app < minimo:
+        raise ErrorDeNegocio(
+            "minimo_fila",
+            f"Tienen que quedar al menos {minimo} para la fila: con {total} cupos, "
+            f"la app puede tener hasta {max(total - minimo, 0)}.",
+        )
+
+
 def crear_jornada(
     agenda: Agenda,
     fecha: date,
@@ -42,15 +54,7 @@ def crear_jornada(
     total = agenda.cupos_total if cupos_total is None else cupos_total
     app = agenda.cupos_app if cupos_app is None else cupos_app
     inicio = hora_inicio or agenda.hora_inicio
-    if not 1 <= total <= CUPOS_MAXIMOS or app < 0:
-        raise ErrorDeNegocio("cupos_invalidos", f"Los cupos van de 1 a {CUPOS_MAXIMOS}.")
-    minimo = agenda.minimo_para_la_fila(total)
-    if total - app < minimo:
-        raise ErrorDeNegocio(
-            "minimo_fila",
-            f"Tienen que quedar al menos {minimo} para la fila: con {total} cupos, "
-            f"la app puede tener hasta {max(total - minimo, 0)}.",
-        )
+    validar_cupos(agenda, total, app)
     corrido = (inicio.hour * 60 + inicio.minute) - (agenda.hora_inicio.hour * 60 + agenda.hora_inicio.minute)
     with transaction.atomic():
         jornada, nueva = Jornada.objects.get_or_create(

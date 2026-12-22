@@ -80,6 +80,7 @@ class Cupo(models.Model):
     class Canal(models.TextChoices):
         FILA = "fila", "Fila"
         APP = "app", "App"
+        BAJA = "baja", "Ya no se usa"
 
     jornada = models.ForeignKey(Jornada, on_delete=models.CASCADE)
     numero = models.PositiveSmallIntegerField()

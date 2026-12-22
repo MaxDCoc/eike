@@ -11,6 +11,7 @@ from tests.ayudas import a_las, crear_agenda, crear_cuenta
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Turno
 from turnos.servicios import turnos
+from turnos.servicios.cupos import cambiar_cupos
 from turnos.servicios.jornadas import crear_jornada
 from turnos.servicios.turnos import anotar_en_fila, tomar_por_app
 
@@ -71,3 +72,14 @@ def test_ocho_a_la_vez_reciben_numeros_distintos(una):
         lambda n: anotar_en_fila(una.id, f"V{n}", uuid4(), a_las(12, "16:00")).numero, list(range(8))
     )
     assert sorted(r) == [1, 2, 3, 4, 5, 6, 7, 8]
+
+
+def test_sacan_un_turno_justo_cuando_la_secretaria_quita_ese_lugar(una):
+    def hacer(que):
+        if que == "sacar":
+            return tomar_por_app(una.id, crear_cuenta(1), uuid4(), a_las(10, "12:00")).numero
+        return cambiar_cupos(una.id, 12, 0, a_las(10, "12:00")).app
+
+    sacar, quitar = a_la_vez(hacer, ["sacar", "quitar"])
+    # Gana el que llega primero, y el otro se entera. Nunca queda un turno sin lugar.
+    assert (sacar, quitar) in [(3, "ya_dados_app"), ("sin_cupos_app", 0)]

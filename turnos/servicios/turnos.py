@@ -41,7 +41,8 @@ def activos(jornada_id: int) -> QuerySet[Turno]:
 def libres(jornada: Jornada) -> QuerySet[Cupo]:
     """Lugares sin dar que todavía no pasaron, de cualquier canal."""
     ocupados = activos(jornada.id).values("cupo_id")
-    return jornada.cupo_set.filter(numero__gt=jornada.numero_actual).exclude(pk__in=ocupados)
+    cupos = jornada.cupo_set.filter(numero__gt=jornada.numero_actual).exclude(canal=Cupo.Canal.BAJA)
+    return cupos.exclude(pk__in=ocupados)
 
 
 def libres_fila(jornada: Jornada, ahora: datetime) -> QuerySet[Cupo]:
