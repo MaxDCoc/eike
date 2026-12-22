@@ -1,0 +1,107 @@
+# Guía de uso de Eike
+
+Todo lo de acá se puede probar hoy, en tu compu, con datos inventados. Nada sale a internet ni llega a ningún celular.
+
+## 1. Abrirlo
+
+1. En la carpeta `turnos-goya`, doble clic en **`iniciar.cmd`**.
+2. La primera vez tarda un par de minutos. Después, unos segundos.
+3. Se abre solo el **modo prueba** en `http://localhost:8000/dev/`.
+4. Para cerrarlo, `Ctrl + C` en la ventana negra.
+
+Si algo queda raro, abajo a la derecha del modo prueba está **Empezar de nuevo**: borra lo que hiciste y carga los datos inventados otra vez.
+
+## 2. El recorrido, en 10 minutos
+
+El modo prueba tiene 8 botones, en orden. Cada uno pone la hora de ese momento y entra como esa persona, así que no hay que esperar al día siguiente ni andar ingresando.
+
+| | Tocá | Hacé | Tenés que ver |
+|---|---|---|---|
+| 1 | **Entrar como médico** | Tocá algunos días del calendario y **Marcar** | Los días en violeta |
+| 2 | **Entrar como Rosa** | **Sacar** en el primer día y **Confirmar turno** | El papel con su número |
+| 3 | **Ver los WhatsApp** | Abrí **Contestar** y tocá **Sí, atiendo** | "Dijiste que atendés mañana" |
+| 4 | **Entrar como médico** | **Sí, atiendo** otra vez, porque ya es el mismo día | "Hoy atiende" en la página del consultorio |
+| 5 | **Entrar como secretaria** | Escribí un nombre y apretá Enter, varias veces | Cada uno sale con su número |
+| 6 | **Entrar como Elena** | Escribí el código de 4 números que muestra la lista | Elena entra en la fila sola |
+| 7 | **Entrar como secretaria** | **Siguiente** con cada persona | El número grande avanza |
+| 8 | **Entrar como Rosa** | Dejala abierta en otra pestaña y tocá **Siguiente** en la lista | El número cambia solo en menos de 20 segundos |
+
+**Consejo:** para los pasos 6 y 8, dejá la lista de la secretaria abierta en una pestaña y seguí el recorrido en otra.
+
+### Probar el corte de internet
+
+1. Con la lista de la secretaria abierta, apretá `F12`, pestaña **Red** (Network), y donde dice **Sin limitación** elegí **Sin conexión**.
+2. Anotá tres nombres y tocá **Siguiente**. Dice "sin enviar", pero cada uno ya tiene su número.
+3. Volvé a **Sin limitación**. En unos segundos dice **Todo guardado**, con los mismos números.
+
+Cortar el wifi no alcanza para probarlo en tu compu: Eike está corriendo ahí mismo.
+
+## 3. Probarlo desde un celular
+
+1. Compu y celular en el **mismo wifi**.
+2. En la carpeta, abrí una terminal y escribí:
+
+```powershell
+.\iniciar.cmd -Celular
+```
+
+3. Muestra una dirección con números. Escribila en el celular.
+4. Si Windows pregunta por el firewall, permití solo **redes privadas**.
+
+Así, cualquiera en ese wifi puede entrar con los datos inventados. Usalo en tu casa. Con esta dirección, la lista no se puede volver a abrir sin internet: eso hace falta probarlo en la compu, o ya publicado.
+
+## 4. Para cada persona
+
+### Paciente
+
+- **Mirar no pide nada:** la página del consultorio dice si hoy atiende y por qué número van.
+- **Sacar turno:** elegir el día, poner DNI y celular, escribir la clave que llega por WhatsApp. La primera vez pide el nombre.
+- **La sesión dura 24 horas.** Después se vuelve a pedir una clave.
+- **Turno para un familiar:** en **Es para otra persona**, entrar con el DNI de esa persona y el mismo celular.
+- **En la fila del consultorio:** **Estoy en el consultorio** y el código de 4 números que muestra la secretaria.
+- **Si no puede ir:** **Mis turnos > No puedo ir**. El número queda para otro.
+- **Se paga siempre en el consultorio.**
+
+### Secretaria
+
+- **Anotar:** escribir el nombre y Enter. El recuadro dice qué número le toca.
+- **Se equivocó:** **Deshacer** al instante, o la **×** al lado del nombre.
+- **Llamar:** **Siguiente**. Si se pasó, **Volver**.
+- **"cobrar"** marca a quien sacó turno por la app y todavía no pagó.
+- **Sin internet:** seguir igual. Tiene que haber abierto la lista ese día, con internet, al menos una vez.
+- **Una compu a la vez:** si abre la lista en otra, toca **Seguir acá**.
+- **El médico no viene:** **Opciones > El doctor no atiende hoy**. A los de la app les avisa por WhatsApp; a los de la fila, hay que avisarles en persona.
+
+### Médico
+
+- **Mi calendario:** tocar los días, poner cuántos atiende y cuántos por la app, y **Marcar**. Siempre queda al menos la mitad para la fila.
+- **Confirmar:** la noche anterior y el mismo día le llega un WhatsApp con un link. Se contesta con un toque, sin ingresar.
+- **Si nadie confirma,** la página dice "Hoy no confirmó. Llamá antes de ir". Así la gente no viaja en vano.
+- **No atiendo:** pide confirmar y avisa a quienes sacaron turno por la app. No se puede deshacer.
+
+### Vos, en el panel
+
+El panel está en `http://localhost:8000/admin/`. La primera vez hay que crear tu usuario: con Eike abierto, en otra terminal dentro de la carpeta:
+
+```powershell
+uv run python manage.py createsuperuser
+```
+
+Para sumar un consultorio, en este orden:
+
+1. **Consultorios > Agregar.** El `slug` es el final de la dirección: `san-martin` queda en `/c/san-martin`.
+2. **Agendas de médicos > Agregar.** Una por médico, con sus horarios y cupos de siempre.
+3. **Cuentas > Agregar**, para el médico y la secretaria. O que ingresen una vez a Eike y se crea sola.
+4. **Miembros del equipo > Agregar.** Pide DNI **y** celular, para no darle la lista a la persona equivocada.
+
+El panel no muestra los turnos: para administrar no hace falta saber quién se atiende. En **Mensajes** se ve si los WhatsApp salieron y, si no, por qué.
+
+Si alguien pide que borren sus datos, borrá su cuenta en **Cuentas**: se va su nombre y se cancelan los turnos que tenga por delante.
+
+## 5. Lo que todavía no hace
+
+- **Mandar WhatsApp de verdad.** Está hecho, falta tu cuenta de Meta: [whatsapp.md](whatsapp.md).
+- **Estar en internet.** Está preparado: [publicar.md](publicar.md).
+- **Cobrar por la app, historial médico, estadísticas.** Quedaron afuera a propósito.
+
+Para el día de la prueba real, imprimí la [hoja para el consultorio](guia-prueba-presencial.md).
