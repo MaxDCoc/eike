@@ -49,3 +49,4 @@ ignore = ["RUF001", "RUF002", "RUF003", "RUF012", "DJ008"]
 # Textos que se muestran enteros: cortarlos los hace más difíciles de leer.
 "turnos/demo.py" = ["E501"]
 "turnos/mensajeria/base.py" = ["E501"]
+"tests/e2e/*" = ["E501"]

@@ -8,7 +8,7 @@ export function Numero({ valor, className = '' }: { valor: number | string; clas
   return (
     <span className={`numero ${className}`}>
       <span key={`a${par.actual}`} className={par.viejo === null ? '' : 'entra-numero'}>{par.actual}</span>
-      {par.viejo !== null && <span key={`v${par.viejo}`} className="sale-numero se-va" aria-hidden="true">{par.viejo}</span>}
+      {par.viejo !== null && <span key={`v${par.viejo}`} className="sale-numero se-va" aria-hidden="true" onAnimationEnd={() => setPar((p) => ({ ...p, viejo: null }))}>{par.viejo}</span>}
     </span>
   )
 }

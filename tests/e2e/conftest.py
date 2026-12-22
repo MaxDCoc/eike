@@ -1,0 +1,110 @@
+"""Pruebas en un navegador de verdad, contra el servidor de verdad."""
+
+import os
+import re
+import sys
+
+import pytest
+from django.conf import settings
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.staticfiles import finders
+from django.test import RequestFactory
+
+from tests.ayudas import a_las
+from turnos import reloj, sesion
+
+# Playwright deja un bucle de asyncio andando y Django, por las dudas, no dejaría usar la base.
+os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if "e2e" in item.path.parts:
+            item.add_marker(pytest.mark.navegador)
+            item.add_marker(pytest.mark.django_db(transaction=True))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def lista_construida():
+    if not finders.find("turnos/lista/lista.js"):
+        pytest.fail("Falta construir la lista: en la carpeta lista/, npm run build")
+
+
+@pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args):
+    # En Windows ya está Edge: no hace falta bajar otro navegador.
+    if sys.platform == "win32" and "channel" not in browser_type_launch_args:
+        return browser_type_launch_args | {"channel": "msedge"}
+    return browser_type_launch_args
+
+
+@pytest.fixture
+def browser_context_args(browser_context_args):
+    return browser_context_args | {
+        "locale": "es-AR",
+        "timezone_id": "America/Argentina/Cordoba",
+        "viewport": {"width": 1280, "height": 800},
+        "reduced_motion": "reduce",
+    }
+
+
+@pytest.fixture
+def base(live_server):
+    return live_server.url
+
+
+@pytest.fixture(autouse=True)
+def sin_errores_de_javascript(context):
+    """Cualquier error de JavaScript o de seguridad del navegador hace fallar la prueba."""
+    context.set_default_timeout(6_000)
+    vistos = []
+
+    def mirar(pagina):
+        pagina.on("pageerror", lambda e: vistos.append(f"{pagina.url}: {e}"))
+        pagina.on(
+            "console",
+            lambda m: (
+                vistos.append(f"{pagina.url}: {m.text}")
+                if "Content Security Policy" in m.text or "Content-Security-Policy" in m.text
+                else None
+            ),
+        )
+
+    context.on("page", mirar)
+    yield
+    assert not vistos, "\n".join(vistos)
+
+
+@pytest.fixture
+def entrar(context, base):
+    """`entrar(rosa, elena)` deja esas cuentas abiertas en el navegador, sin pasar por la clave."""
+
+    def abrir(*cuentas):
+        pedido = RequestFactory().get("/")
+        pedido.session = SessionStore()
+        for cuenta in cuentas:
+            sesion.abrir(pedido, cuenta, reloj.ahora())
+        pedido.session.save()
+        context.add_cookies(
+            [{"name": settings.SESSION_COOKIE_NAME, "value": pedido.session.session_key, "url": base}]
+        )
+        return pedido.session
+
+    return abrir
+
+
+@pytest.fixture
+def ve(page):
+    """`ve("Hoy atiende")`: espera a que ese texto se vea en la página."""
+
+    def esperar(texto, pagina=page):
+        pagina.get_by_text(re.compile(re.escape(texto))).locator("visible=true").first.wait_for()
+
+    return esperar
+
+
+@pytest.fixture
+def tarde(hora):
+    """El martes a las 16:10: la secretaria ya anota y el médico todavía no llegó."""
+    hora.valor = a_las(12, "16:10")
+    return hora
