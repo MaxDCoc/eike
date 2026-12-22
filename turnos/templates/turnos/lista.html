@@ -1,1 +1,13 @@
-<!doctype html><title>Eike</title>lista
+{% extends "turnos/base.html" %}
+{% load static %}
+{% block titulo %}Lista de hoy{% endblock %}
+{% block cabeza %}<link rel="stylesheet" href="{% static 'turnos/lista/lista.css' %}">{% endblock %}
+{% block cabecera %}{% endblock %}
+{% block pie %}{% endblock %}
+{% block contenido %}
+<div id="lista" data-agenda="{{ agenda.id }}" data-medico="{{ agenda.medico_nombre }}" data-consultorio="/c/{{ agenda.consultorio.slug }}" data-marca="{% static 'turnos/marca/eike-palabra-fondo-oscuro.svg' %}"{% if EN_DESARROLLO %} data-prueba="{% if reloj_simulado %}{{ reloj_simulado|date:'D H:i'|lower }}{% else %}Prueba{% endif %}"{% endif %}>
+  <noscript><p class="aviso error">La lista necesita JavaScript. Mientras tanto, usá el cuaderno.</p></noscript>
+</div>
+{{ otras|json_script:'otras-agendas' }}
+{% endblock %}
+{% block guiones %}<script type="module" src="{% static 'turnos/lista/lista.js' %}"></script>{% endblock %}

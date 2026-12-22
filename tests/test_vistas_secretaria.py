@@ -10,7 +10,7 @@ from tests.ayudas import crear_agenda, crear_cuenta, dar_rol
 from tests.test_sesion import entrar
 from turnos.models import Turno
 
-EQUIPO = str(uuid4())
+EQUIPO = "0b8f6c1e-6d6a-4c57-9d5e-6f1f0f7f1a01"
 
 
 def enviar(client, ruta, datos, **extra):

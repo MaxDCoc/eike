@@ -1,0 +1,141 @@
+/* La mesa de la secretaria: a la izquierda quién pasa, a la derecha el cuaderno. */
+.lista { min-height: 100dvh; padding-bottom: 9.5rem; }
+.lista + * { display: none; }
+main:has(> #lista) { padding-bottom: 0; }
+.titulo-lista { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 2rem; padding-block: 1.3rem 1rem; }
+.titulo-lista h1 { font-size: 1.5rem; }
+.cargando { display: grid; place-items: center; min-height: 40vh; }
+.cargando .fila-puntos i { animation: latir 1s ease-in-out infinite; }
+.cargando .fila-puntos i:nth-child(2) { animation-delay: 0.15s; }
+.cargando .fila-puntos i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes latir { 50% { transform: translateY(-0.4rem); } }
+
+.conexion { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; }
+.conexion:not(:empty)::before { content: ""; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--lima); }
+.conexion.enviando::before { animation: latir 0.7s ease-in-out infinite; }
+.conexion.mal { padding: 0.25rem 0.8rem; border-radius: 0.6rem; background: var(--papel); color: var(--rojo); font-weight: 600; }
+.conexion.mal::before { background: var(--rojo); }
+
+.avisos { display: grid; gap: 0.6rem; }
+.avisos:not(:empty) { margin-bottom: 1.2rem; }
+.aviso.con-boton { flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.aviso.con-boton > :first-child { flex: 1 1 16rem; }
+.aviso.sin-red strong { white-space: nowrap; }
+
+.mensaje, .pregunta { display: grid; gap: 1rem; max-width: 40rem; }
+.pregunta .boton { flex: 1 1 8rem; }
+
+.mesa { display: grid; gap: 1.6rem; }
+.cuaderno { display: grid; gap: 1.6rem; min-width: 0; align-content: start; }
+.cuaderno section { display: grid; gap: 0.7rem; }
+
+/* Anotar */
+.anotar { display: grid; gap: 0.4rem; }
+.anotar label { font-weight: 600; }
+.renglon { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; }
+.renglon input {
+  min-width: 0; min-height: 4rem; padding: 0.6rem 6rem 0.6rem 1.1rem; border: 2px solid var(--lila); border-radius: 0.95rem; background: var(--papel);
+  color: var(--tinta); font: inherit; font-size: 1.3rem; font-weight: 500; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.renglon input:focus { outline: none; border-color: var(--violeta); box-shadow: 0 0 0 4px rgb(85 64 176 / 0.22); }
+.renglon input::placeholder { color: var(--tinta-suave); font-weight: 400; font-size: 1rem; opacity: 1; }
+.le-toca {
+  position: absolute; right: 7.9rem; top: 0.45rem; bottom: 0.45rem; display: grid; align-content: center; justify-items: center; min-width: 4.4rem;
+  padding: 0 0.6rem; border-radius: 0.6rem; background: var(--lila-claro); line-height: 1.05; pointer-events: none;
+}
+.le-toca small { font-size: 0.72rem; color: var(--tinta-suave); }
+.le-toca b { font-size: 1.5rem; color: var(--violeta); font-variant-numeric: tabular-nums; }
+.renglon .boton { width: 7rem; padding-inline: 0; }
+
+/* El papelito recién salido */
+.recien { margin-top: -0.7rem; overflow: hidden; }
+.recien:empty { margin-top: -1.6rem; }
+.papelito {
+  display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.1rem; border-radius: 0 0 0.9rem 0.9rem; background: var(--violeta); color: #fff;
+  font-size: 1.1rem; font-weight: 600; animation: salir-papel 0.38s var(--sale);
+}
+.papelito b { font-size: 1.9rem; line-height: 1.2; color: var(--lima); font-variant-numeric: tabular-nums; }
+.papelito span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.papelito .enlace-boton { color: #fff; font-size: 0.95rem; padding: 0.3rem; }
+.papelito :focus-visible { outline-color: var(--lima); }
+@keyframes salir-papel { from { transform: translateY(-105%); } }
+
+/* Personas */
+.persona { transition: background-color 0.3s; }
+.persona .nombre { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.persona .marcas { display: flex; align-items: center; gap: 0.4rem; }
+.persona.nueva { animation: nueva 0.9s var(--sale); }
+@keyframes nueva { from { background: var(--lima); transform: translateY(-0.5rem); } 45% { background: var(--lima); transform: none; } }
+.etiqueta.cobrar { background: var(--lima); color: var(--tinta); font-weight: 600; }
+.quitar {
+  width: 2.7rem; height: 2.7rem; margin-right: -0.5rem; border: 0; border-radius: 0.7rem; background: none; color: var(--tinta-suave); font: inherit; font-size: 1.5rem;
+  line-height: 1; cursor: pointer; transition: background-color 0.15s, color 0.15s;
+}
+.quitar:hover { background: var(--rojo-claro); color: var(--rojo); }
+.pasaron summary { padding: 0.6rem 0; font-weight: 600; cursor: pointer; color: var(--tinta-suave); }
+
+.codigo { grid-template-columns: 1fr auto; align-items: center; padding-top: 1.3rem; border-top: 3px dotted var(--lila); }
+.codigo h2 { font-size: 1.05rem; }
+.codigo p { font-size: 0.92rem; }
+.codigo output { font-size: 2.1rem; font-weight: 700; letter-spacing: 0.12em; color: var(--violeta); font-variant-numeric: tabular-nums; }
+
+/* Quién pasa: en el celular es una barra fija abajo, siempre a mano */
+.mando {
+  position: fixed; inset: auto 0 0; z-index: 8; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 1rem; align-items: center;
+  padding: 0.8rem var(--borde) calc(0.8rem + env(safe-area-inset-bottom)); background: var(--violeta); color: #fff; view-transition-name: mando;
+}
+.mando .ticket { filter: none; width: 6.2rem; }
+.mando .ticket::after { display: none; }
+.mando .ticket-cuerpo { padding: 0.35rem 0.5rem 0.5rem; border-radius: 0.7rem; -webkit-mask: none; mask: none; }
+.mando .ticket-cuerpo > p { font-size: 0.75rem; line-height: 1.2; }
+.mando .quien { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mando .numero { font-size: 2.9rem; }
+.mando-botones { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.6rem; min-width: 0; }
+.mando-botones .sigue { grid-column: 1 / -1; order: -1; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mando .boton:disabled { background: var(--violeta-vivo); color: #cfc8ea; }
+.mando .boton { padding-inline: 0.9rem; }
+.mando .boton.volver { background: var(--violeta-hondo); }
+.mando :focus-visible { outline-color: var(--lima); }
+
+.entra-numero { display: inline-block; animation: entra-numero 0.5s var(--sale); }
+.se-va { animation: se-va 0.5s var(--sale) both; }
+@keyframes entra-numero { from { transform: translateY(70%); opacity: 0; } }
+@keyframes se-va { to { transform: translateY(-70%); opacity: 0; } }
+::view-transition { pointer-events: none; }
+
+@media (max-width: 30rem) {
+  .renglon { grid-template-columns: 1fr; }
+  .le-toca { right: 0.5rem; bottom: auto; height: 3.1rem; }
+  .renglon .boton { width: 100%; }
+  .codigo output { font-size: 1.7rem; }
+  .conexion.bien, .conexion.enviando { font-size: 0; gap: 0; }
+  .conexion { white-space: nowrap; }
+  .conexion.mal + .menu summary { width: 3rem; overflow: hidden; font-size: 0; justify-content: center; padding: 0; }
+  .lista .cabecera .centro { gap: 0.6rem; }
+  .mando .quien.guia { display: none; }
+}
+
+@media (min-width: 56rem) {
+  .lista { padding-bottom: 3rem; }
+  .mesa { grid-template-columns: 21rem 1fr; gap: 3rem; align-items: start; }
+  .mando {
+    position: sticky; inset: 1.5rem auto auto; grid-template-columns: 1fr; gap: 1.3rem; padding: 1.6rem 1.5rem 1.5rem; border-radius: 1.6rem;
+  }
+  .mando::before { content: ""; height: 0.9rem; margin: 0 -0.3rem -1.9rem; border-radius: 0.5rem; background: var(--violeta-hondo); }
+  .mando .ticket { width: auto; margin-inline: 0.5rem; }
+  .mando .ticket::after { display: block; }
+  .mando .ticket-cuerpo { padding: 1.4rem 1rem 1rem; border-radius: 0; }
+  .mando .ticket-cuerpo > p { font-size: 1rem; }
+  .mando .quien { min-height: 1.6em; font-size: 1.1rem !important; white-space: normal; }
+  .mando .numero { font-size: 8.5rem; }
+  .mando-botones { grid-template-columns: 1fr; }
+  .mando-botones .boton.lima { min-height: 4.4rem; font-size: 1.35rem; }
+  .mando-botones .sigue { order: 0; text-align: center; white-space: normal; }
+}
+
+@media (max-width: 22.4rem) {
+  .lista .modo-prueba { display: none; }
+}
+@media (max-width: 27rem) {
+  .lista .cabecera:has(.conexion.mal) .modo-prueba { display: none; }
+}

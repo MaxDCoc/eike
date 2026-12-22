@@ -1,8 +1,14 @@
+import hashlib
+import json
 from datetime import date
+from pathlib import Path
 from uuid import UUID
 
-from django.http import JsonResponse
+from django.conf import settings
+from django.contrib.staticfiles import finders
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.templatetags.static import static
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
@@ -11,12 +17,23 @@ from django.views.decorators.http import require_GET, require_POST
 
 from turnos import reloj
 from turnos.errores import ErrorDeNegocio
-from turnos.models import Jornada
+from turnos.models import Jornada, Membresia
 from turnos.servicios import lista as servicio
 from turnos.servicios.jornadas import responder
-from turnos.sesion import con_rol, leer_json
+from turnos.sesion import con_rol, cuentas_abiertas, leer_json
 
 MAXIMO_POR_ENVIO = 200
+PARA_SIN_INTERNET = (
+    "lista/lista.js",
+    "lista/lista.css",
+    "estilos.css",
+    "eike.js",
+    "htmx.min.js",
+    "lexend.woff2",
+    "marca/eike-palabra-fondo-oscuro.svg",
+    "marca/favicon.ico",
+    "marca/eike-icono.svg",
+)
 
 
 def _uuid(valor) -> UUID | None:
@@ -40,7 +57,33 @@ def _con_foto(jornada_id: int, equipo: UUID | None, **datos):
 @ensure_csrf_cookie
 @con_rol("secretaria")
 def pantalla(request, agenda_id):
-    return render(request, "turnos/lista.html", {"agenda": request.agenda})
+    otras = (
+        Membresia.objects.filter(cuenta__in=cuentas_abiertas(request, reloj.ahora()), rol="secretaria")
+        .exclude(agenda=request.agenda)
+        .select_related("agenda")
+    )
+    datos = [{"id": m.agenda_id, "medico": m.agenda.medico_nombre} for m in otras]
+    return render(request, "turnos/lista.html", {"agenda": request.agenda, "otras": datos})
+
+
+@require_GET
+def trabajador(request):
+    """El service worker, con los nombres reales de los archivos de esta versión.
+
+    Sale de /agenda/ y no de /static/ porque el navegador solo le deja manejar su propia carpeta.
+    """
+    codigo = Path(finders.find("turnos/lista/sw.js") or settings.STATIC_ROOT / "turnos/lista/sw.js")
+    archivos = [static(f"turnos/{a}") for a in PARA_SIN_INTERNET]
+    huella = hashlib.sha256(codigo.read_bytes())
+    for a in PARA_SIN_INTERNET:
+        ruta = finders.find(f"turnos/{a}") or settings.STATIC_ROOT / f"turnos/{a}"
+        huella.update(Path(ruta).read_bytes())
+    config = json.dumps({"version": huella.hexdigest()[:12], "archivos": archivos})
+    return HttpResponse(
+        f"self.EIKE = {config};\n{codigo.read_text(encoding='utf-8')}",
+        content_type="text/javascript; charset=utf-8",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @require_GET
