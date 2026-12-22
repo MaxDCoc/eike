@@ -38,7 +38,7 @@ Cortar el wifi no alcanza para probarlo en tu compu: Eike está corriendo ahí m
 
 ## 3. Probarlo desde un celular
 
-1. Compu y celular en el **mismo wifi**.
+1. Compu y celular en el **mismo wifi**. Si Eike está abierto, cerralo primero con `Ctrl + C`.
 2. En la carpeta, abrí una terminal y escribí:
 
 ```powershell
@@ -107,5 +107,7 @@ Si alguien pide que borren sus datos, borrá su cuenta en **Cuentas**: se va su 
 - **Mandar WhatsApp de verdad.** Está hecho, falta tu cuenta de Meta: [whatsapp.md](whatsapp.md).
 - **Estar en internet.** Está preparado: [publicar.md](publicar.md).
 - **Cobrar por la app, historial médico, estadísticas.** Quedaron afuera a propósito.
+
+Qué resolví por mi cuenta y conviene que revises: [decisiones.md](decisiones.md).
 
 Para el día de la prueba real, imprimí la [hoja para el consultorio](guia-prueba-presencial.md).

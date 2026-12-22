@@ -43,4 +43,5 @@ npm --prefix lista test
 - [Hoja para la prueba en el consultorio](docs/guia-prueba-presencial.md)
 - [Poner WhatsApp de verdad](docs/whatsapp.md)
 - [Publicar en internet](docs/publicar.md)
+- [Decisiones tomadas al construirlo](docs/decisiones.md)
 - [Qué es el MVP](docs/2026-12-22-mvp.md) y [por qué este diseño](docs/2026-12-21-turnos-diseno.md)
