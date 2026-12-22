@@ -1,0 +1,13 @@
+.git
+.venv
+.datos
+.superpowers
+.env
+.env.*
+**/node_modules
+**/__pycache__
+turnos/static/turnos/lista
+estaticos
+docs
+marca
+tests

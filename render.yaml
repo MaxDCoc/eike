@@ -1,0 +1,25 @@
+# Para publicar en Render: New > Blueprint y elegir este repositorio.
+# Las variables con `sync: false` las pide la página de Render. No se escriben acá.
+services:
+  - type: web
+    name: eike
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /salud
+    envVars:
+      - { key: ENTORNO, value: produccion }
+      - { key: MENSAJERIA, value: meta }
+      - { key: SECRET_KEY, generateValue: true }
+      - { key: DATABASE_URL, fromDatabase: { name: eike, property: connectionString } }
+      - { key: HOSTS, sync: false }
+      - { key: SITIO, sync: false }
+      - { key: WHATSAPP_TOKEN, sync: false }
+      - { key: WHATSAPP_NUMERO_ID, sync: false }
+      - { key: RESPONSABLE_NOMBRE, sync: false }
+      - { key: RESPONSABLE_CONTACTO, sync: false }
+databases:
+  - name: eike
+    region: frankfurt
+    plan: basic-256mb
+    postgresMajorVersion: "18"

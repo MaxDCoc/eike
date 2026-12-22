@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.urls import path
 
-from turnos.vistas import errores, ingreso, medico, paciente, publica, secretaria
+from turnos.vistas import ingreso, medico, paciente, publica, secretaria
 
 urlpatterns = [
     # Sin ingresar
@@ -9,7 +9,6 @@ urlpatterns = [
     path("c/<slug:slug>", publica.consultorio, name="consultorio"),
     path("c/<slug:slug>/estado", publica.estado, name="estado"),
     path("confirmar/<str:token>", medico.confirmar, name="confirmar"),
-    path("salud", errores.salud),
     # Ingreso
     path("ingresar", ingreso.ingresar, name="ingresar"),
     path("ingresar/clave", ingreso.clave, name="clave"),

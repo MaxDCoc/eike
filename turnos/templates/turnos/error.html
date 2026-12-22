@@ -1,5 +1,5 @@
 {% extends "turnos/base.html" %}
-{% block titulo %}{% if codigo == 404 %}No está acá{% elif codigo == 403 %}La página venció{% else %}Algo falló{% endif %}{% endblock %}
+{% block titulo %}{% if codigo == 404 %}No está acá{% elif codigo == 403 %}La página venció{% elif codigo == 429 %}Demasiados intentos{% else %}Algo falló{% endif %}{% endblock %}
 {% block contenido %}
 <div class="pantalla-chica">
   <div class="hoja">
@@ -9,6 +9,9 @@
     {% elif codigo == 403 %}
       <h1>La página quedó vieja</h1>
       <p>Pasó mucho tiempo desde que la abriste. Volvé a entrar y probá de nuevo: no se guardó nada.</p>
+    {% elif codigo == 429 %}
+      <h1>Demasiados intentos</h1>
+      <p>El panel queda cerrado 15 minutos para este usuario. Después podés probar de nuevo.</p>
     {% else %}
       <h1>Algo falló de nuestro lado</h1>
       <p>Probá de nuevo en un minuto. Si sigue igual, llamá al consultorio.</p>

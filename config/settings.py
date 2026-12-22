@@ -42,7 +42,9 @@ MENSAJERIA = leer("MENSAJERIA", "simulada" if EN_DESARROLLO else "")
 CLAVES_POR_DIA = int(leer("CLAVES_POR_DIA", "500"))
 WHATSAPP_TOKEN = leer("WHATSAPP_TOKEN")
 WHATSAPP_NUMERO_ID = leer("WHATSAPP_NUMERO_ID")
-WHATSAPP_VERSION = leer("WHATSAPP_VERSION", "v24.0")
+WHATSAPP_VERSION = leer("WHATSAPP_VERSION", "v27.0")
+# En modo prueba con WhatsApp de verdad, los únicos celulares a los que se escribe.
+WHATSAPP_SOLO_A = lista("WHATSAPP_SOLO_A")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -57,6 +59,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "turnos.seguridad.Salud",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "turnos.seguridad.PoliticaDeContenido",
@@ -109,6 +112,8 @@ AXES_COOLOFF_TIME = 0.25  # 15 minutos
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_ON_SUCCESS = True
 AXES_VERBOSE = False
+AXES_ENABLE_ADMIN = False
+AXES_LOCKOUT_CALLABLE = "turnos.vistas.errores.panel_bloqueado"
 
 LANGUAGE_CODE = "es-ar"
 TIME_ZONE = "America/Argentina/Cordoba"
@@ -140,7 +145,6 @@ MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 if not EN_DESARROLLO:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
-    SECURE_REDIRECT_EXEMPT = [r"^salud$"]
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True

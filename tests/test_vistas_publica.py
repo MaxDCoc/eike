@@ -177,3 +177,8 @@ def test_abrir_la_pagina_no_estira_la_sesion(client, hora, agenda, jornada, cuen
     hora.poner(12, "20:00")
     client.get(f"/c/{agenda.consultorio.slug}/estado", headers={"X-Actualizar": "1"})
     assert client.session["cuentas"] == antes
+
+
+def test_el_hosting_puede_preguntar_si_anda_por_su_red_interna(client):
+    r = client.get("/salud", headers={"host": "10.0.0.7:8000"})
+    assert (r.status_code, r.content) == (200, b"ok")
