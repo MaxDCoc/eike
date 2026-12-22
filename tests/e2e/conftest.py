@@ -162,6 +162,12 @@ def lista_para_sin_internet(p):
     raise AssertionError("La pantalla no quedó guardada")
 
 
+def se_corta_internet(context, p):
+    """Corta recién cuando la página terminó de instalarse: antes, el navegador de pruebas deja escapar pedidos."""
+    lista_para_sin_internet(p)
+    context.set_offline(True)
+
+
 def quedaron_guardados(p, cuantos):
     """Espera a que lo hecho sin internet esté escrito en el equipo. Tarda milésimas, y una prueba cierra antes."""
     leer = """() => new Promise((si, no) => {

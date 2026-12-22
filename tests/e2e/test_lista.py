@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.ayudas import a_las, crear_cuenta
-from tests.e2e.conftest import lista_para_sin_internet, quedaron_guardados
+from tests.e2e.conftest import lista_para_sin_internet, quedaron_guardados, se_corta_internet
 from turnos.models import Turno
 from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.lista import tomar_lista
@@ -112,7 +112,7 @@ def test_un_corte_de_internet_no_pierde_ni_repite_nada(lista, context, jornada, 
 
 
 def test_si_el_numero_cambio_mientras_no_habia_internet_avisa(lista, context, jornada, medico):
-    context.set_offline(True)
+    se_corta_internet(context, lista)
     anotar(lista, "Juan M.")
     expect(lista.get_by_text("1 sin enviar", exact=True)).to_be_visible()
     # Mientras tanto, otro equipo le dio ese número a otra persona.
@@ -134,7 +134,7 @@ def test_si_el_numero_cambio_mientras_no_habia_internet_avisa(lista, context, jo
 
 
 def test_si_el_medico_aviso_que_no_atiende_dice_a_quienes_avisar(lista, context, jornada, medico):
-    context.set_offline(True)
+    se_corta_internet(context, lista)
     anotar(lista, "Ana")
     anotar(lista, "Beto")
     responder(jornada.id, medico, "no_atiende", a_las(12, "16:15"))
@@ -144,7 +144,7 @@ def test_si_el_medico_aviso_que_no_atiende_dice_a_quienes_avisar(lista, context,
 
 
 def test_sesion_vencida_no_pierde_lo_anotado(lista, context, jornada, base, entrar, secretaria):
-    context.set_offline(True)
+    se_corta_internet(context, lista)
     for nombre in ("Ana", "Beto", "Carla"):
         anotar(lista, nombre)
     context.clear_cookies(name="eike_sesion")
@@ -196,7 +196,7 @@ def test_sin_haberla_abierto_hoy_con_internet_manda_al_cuaderno(
 def test_no_atiende_necesita_internet(lista, context, jornada):
     anotar(lista, "Ana")
     llego_al_servidor(lista, jornada, 1)
-    context.set_offline(True)
+    se_corta_internet(context, lista)
     anotar(lista, "Beto")
     expect(lista.get_by_text("1 sin enviar", exact=True)).to_be_visible()
     lista.get_by_text("Opciones").click()
@@ -370,7 +370,7 @@ def test_salir_en_un_equipo_que_nunca_abrio_la_lista(page, base, entrar, secreta
 
 
 def test_si_le_sacan_el_dia_dice_a_quienes_avisar(lista, context, jornada):
-    context.set_offline(True)
+    se_corta_internet(context, lista)
     anotar(lista, "Ana")
     anotar(lista, "Beto")
     expect(lista.get_by_text("2 sin enviar", exact=True)).to_be_visible()
@@ -382,7 +382,7 @@ def test_si_le_sacan_el_dia_dice_a_quienes_avisar(lista, context, jornada):
 
 
 def test_si_su_numero_ya_paso_en_otro_equipo_lo_dice(lista, context, jornada, medico):
-    context.set_offline(True)
+    se_corta_internet(context, lista)
     anotar(lista, "Juan M.")
     expect(lista.get_by_text("1 sin enviar", exact=True)).to_be_visible()
     tomar_lista(jornada.id, uuid4(), True, a_las(12, "16:12"))
