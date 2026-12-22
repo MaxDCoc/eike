@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="icon" href="{% static 'turnos/marca/favicon.ico' %}"><link rel="stylesheet" href="{% static 'turnos/panel.css' %}">{% endblock %}
+{% block branding %}<div id="site-name"><a href="{% url 'admin:index' %}"><img src="{% static 'turnos/marca/eike-palabra-fondo-oscuro.svg' %}" alt="Eike" height="34"></a></div>{% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}{% endblock %}

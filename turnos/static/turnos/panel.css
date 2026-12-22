@@ -1,0 +1,15 @@
+/* El panel es el de Django con los colores de Eike. */
+@font-face { font-family: "Lexend"; src: url("lexend.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root, html[data-theme="light"] {
+  --font-family-primary: "Lexend", system-ui, sans-serif;
+  --primary: #3d2a8c; --secondary: #291b63; --accent: #c6f04d; --primary-fg: #fff;
+  --header-bg: #3d2a8c; --header-color: #fff; --header-branding-color: #fff; --header-link-color: #fff;
+  --breadcrumbs-bg: #291b63; --breadcrumbs-fg: #ddd6f3; --breadcrumbs-link-fg: #fff;
+  --link-fg: #3d2a8c; --link-hover-color: #5540b0; --link-selected-fg: #291b63;
+  --button-bg: #3d2a8c; --button-hover-bg: #5540b0; --default-button-bg: #291b63; --default-button-hover-bg: #3d2a8c;
+  --selected-bg: #efedf8; --selected-row: #f1fbd3;
+}
+html[data-theme="dark"] { --header-bg: #291b63; --button-bg: #5540b0; --default-button-bg: #3d2a8c; }
+.module h2, .module caption { text-transform: none; font-size: 0.95rem; }
+#header { align-items: center; }
+#site-name img { display: block; }

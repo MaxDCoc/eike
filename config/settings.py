@@ -78,6 +78,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
+        # Acá primero, para que el panel use los colores de Eike y no los de Django.
+        "DIRS": [BASE_DIR / "turnos" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
