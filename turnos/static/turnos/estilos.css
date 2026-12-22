@@ -491,6 +491,8 @@ dialog::backdrop { background: rgb(41 27 99 / 0.55); animation: velo 0.2s; }
 
 @view-transition { navigation: auto; }
 ::view-transition-group(*) { animation-duration: 0.32s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* La cabecera no viaja: si la página estaba desplazada, dejaría ver el fondo. */
+::view-transition-group(cabecera) { animation: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
 
 @media (prefers-reduced-motion: reduce) {
