@@ -1,0 +1,82 @@
+{% load static %}<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block titulo %}Turnos{% endblock %} | {{ NOMBRE_APP }}</title>
+  <meta name="description" content="{% block descripcion %}Sacá turno en tu consultorio sin hacer la fila, y seguí tu número desde donde estés.{% endblock %}">
+  <meta name="theme-color" content="#3D2A8C">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"timeout":12000}'>
+  <link rel="preload" href="{% static 'turnos/lexend.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'turnos/estilos.css' %}">
+  <link rel="icon" href="{% static 'turnos/marca/favicon.ico' %}" sizes="32x32">
+  <link rel="icon" href="{% static 'turnos/marca/eike-icono.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'turnos/marca/apple-touch-icon.png' %}">
+  <link rel="manifest" href="{% static 'turnos/manifest.webmanifest' %}">
+  {% block cabeza %}{% endblock %}
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  {% block cabecera %}
+  <header class="cabecera">
+    <div class="centro">
+      <a class="marca" href="/"><img src="{% static 'turnos/marca/eike-palabra-fondo-oscuro.svg' %}" width="82" height="37" alt="{{ NOMBRE_APP }}, inicio"></a>
+      <nav class="enlaces" aria-label="Principal">
+        {% if EN_DESARROLLO %}<a class="modo-prueba" href="/dev/">{% if reloj_simulado %}<span class="solo-pc">Prueba </span><span class="ancho-medio">{{ reloj_simulado|date:"D"|lower }} </span>{{ reloj_simulado|date:"H:i" }}{% else %}Prueba{% endif %}</a>{% endif %}
+        {% if sesion.activa %}
+        <details class="menu">
+          <summary>{{ sesion.activa.nombre_corto }}</summary>
+          <div class="menu-hoja">
+            {% for m in sesion.equipo %}
+              {% if forloop.first %}<p class="cabecera-menu">Trabajo</p>{% endif %}
+              {% if m.rol == "secretaria" %}
+                <a href="{% url 'lista' m.agenda_id %}">Lista de hoy{% if sesion.equipo|length > 1 %}, {{ m.agenda.medico_nombre }}{% endif %}</a>
+              {% else %}
+                <a href="{% url 'medico_hoy' m.agenda_id %}">Mi día</a>
+                <a href="{% url 'calendario' m.agenda_id %}">Mi calendario</a>
+              {% endif %}
+              {% if forloop.last %}<hr>{% endif %}
+            {% endfor %}
+            <a href="{% url 'mis_turnos' %}">Mis turnos</a>
+            {% for c in sesion.otras %}
+              <form method="post" action="{% url 'elegir_cuenta' %}">{% csrf_token %}
+                <input type="hidden" name="cuenta_id" value="{{ c.id }}">
+                <button>Cambiar a {{ c.nombre_corto }}</button>
+              </form>
+            {% endfor %}
+            <a href="{% url 'ingresar' %}">Entrar con otro DNI</a>
+            <hr>
+            <form method="post" action="{% url 'salir' %}">{% csrf_token %}
+              <input type="hidden" name="cuenta_id" value="{{ sesion.activa.id }}">
+              <button>Salir</button>
+            </form>
+          </div>
+        </details>
+        {% else %}
+        <a class="enlace" href="{% url 'ingresar' %}">Ingresar</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  {% endblock %}
+  <main id="contenido" tabindex="-1">
+    {% if messages %}
+    <div class="centro mensajes" role="status">
+      {% for m in messages %}<p class="aviso entra {% if m.level_tag == 'error' %}error{% else %}bien{% endif %}">{{ m }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% block contenido %}{% endblock %}
+  </main>
+  {% block pie %}
+  <footer class="pie">
+    <div class="centro">
+      <p>{{ NOMBRE_APP }} ordena la fila. No reemplaza a quien prefiere hacerla.</p>
+      <p>Si es una urgencia, andá al hospital o llamá al 107.</p>
+    </div>
+  </footer>
+  {% endblock %}
+  <script src="{% static 'turnos/htmx.min.js' %}" defer></script>
+  <script src="{% static 'turnos/eike.js' %}" defer></script>
+  {% block guiones %}{% endblock %}
+</body>
+</html>

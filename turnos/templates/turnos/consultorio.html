@@ -1,0 +1,16 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}{{ consultorio.nombre }}{% endblock %}
+{% block descripcion %}Mirá si hoy atiende, por qué número van y sacá turno en {{ consultorio.nombre }}, {{ consultorio.direccion }}.{% endblock %}
+{% block cabeza %}<noscript><meta http-equiv="refresh" content="30"></noscript>{% endblock %}
+{% block contenido %}
+<section class="aparato">
+  <div class="centro">
+    <h1>{{ consultorio.nombre }}</h1>
+    <p class="suave">{{ consultorio.direccion }}. Teléfono <a href="tel:{{ telefono }}">{{ consultorio.telefono }}</a></p>
+  </div>
+</section>
+<div class="centro cuerpo" id="vivo" data-vivo hx-get="{% url 'estado' consultorio.slug %}" hx-trigger="every 20s, volvio" hx-headers='{"X-Actualizar":"1"}' hx-swap="innerHTML">
+{% include "turnos/_estado.html" %}
+</div>
+<p class="solo-lector" aria-live="polite" data-anuncio></p>
+{% endblock %}

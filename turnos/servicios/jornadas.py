@@ -9,6 +9,7 @@ from turnos.dominio.confirmacion import ronda_de
 from turnos.dominio.lugares import numeros_app
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Agenda, Confirmacion, Cuenta, Cupo, Jornada, Turno, en_argentina
+from turnos.servicios.mensajes import encolar_no_atiende
 
 CUPOS_MAXIMOS = 60
 
@@ -114,6 +115,8 @@ def responder(jornada_id: int, cuenta: Cuenta | None, respuesta: str, ahora: dat
         if respuesta == "no_atiende":
             jornada.no_atiende_en = ahora
             jornada.save(update_fields=["no_atiende_en"])
-            Turno.objects.filter(
+            cancelados = Turno.objects.filter(
                 jornada=jornada, cancelado_en__isnull=True, cupo__numero__gt=jornada.numero_actual
-            ).update(cancelado_en=ahora, motivo=Turno.Motivo.NO_ATIENDE)
+            )
+            encolar_no_atiende(jornada, cancelados.select_related("cuenta"), ahora)
+            cancelados.update(cancelado_en=ahora, motivo=Turno.Motivo.NO_ATIENDE)

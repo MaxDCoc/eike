@@ -1,0 +1,56 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Mi día{% endblock %}
+{% block contenido %}
+<section class="aparato"><div class="centro titulo-medico">
+  <div><h1>{{ agenda.medico_nombre }}</h1><p class="suave">{{ agenda.consultorio.nombre }}</p></div>
+  {% include "turnos/_pestanas_medico.html" with cual="hoy" %}
+</div></section>
+<div class="centro cuerpo" id="dia-vivo" data-vivo hx-get="{{ request.path }}" hx-select="#dia-vivo" hx-swap="outerHTML" hx-trigger="every 20s, volvio" hx-headers='{"X-Actualizar":"1"}'>
+  <div class="agenda">
+    <div class="izquierda">
+      <div class="ranura"><span></span></div>
+      <div class="colgando"><div class="ticket principal">
+        <div class="ticket-cuerpo pila">
+          {% if del_dia and del_dia.numero_actual and not del_dia.no_atiende_en %}
+          <p class="van">Adentro está el número <b class="numero" data-numero-de="medico">{{ del_dia.numero_actual }}</b></p>
+          {% endif %}
+          {% for p in preguntas %}
+            {% url 'atiendo' p.jornada.id as accion %}
+            <div class="pila pregunta-medico">{% include "turnos/_pregunta.html" %}</div>
+          {% empty %}
+            {% if proximas %}
+            <h2>Hoy no atendés</h2><p>Tu próximo día es el {{ proximas.0.dia }}. Te vamos a preguntar la noche anterior.</p>
+            {% else %}
+            <h2>Todavía no marcaste días</h2><p>Marcá en el calendario cuándo atendés, así la gente puede sacar turno.</p>
+            <a class="boton ancho" href="{% url 'calendario' agenda.id %}">Marcar días</a>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div></div>
+      <p class="sin-conexion" data-sin-conexion hidden>Sin conexión. Datos de las {{ ahora|date:"H:i" }}</p>
+    </div>
+    <div class="derecha pila-grande">
+      {% if del_dia and not del_dia.no_atiende_en %}
+      <section class="pila">
+        <h2>{% if turnos|length == 1 %}1 persona hoy{% elif turnos %}{{ turnos|length }} personas hoy{% else %}Nadie se anotó para hoy{% endif %}</h2>
+        {% if turnos %}
+        <ol class="personas">
+          {% for t in turnos %}
+          <li class="persona{% if t.numero == del_dia.numero_actual %} adentro{% elif t.numero < del_dia.numero_actual %} paso{% endif %}"><b>{{ t.numero }}</b><span>{{ t.nombre }}</span>{% if t.numero == del_dia.numero_actual %}<span>Adentro</span>{% elif t.numero < del_dia.numero_actual %}<span>Ya pasó</span>{% endif %}</li>
+          {% endfor %}
+        </ol>
+        {% else %}<p class="suave">La secretaria anota desde las {{ del_dia.hora_anotan|date:"H:i" }}. Los nombres van apareciendo acá solos.</p>{% endif %}
+      </section>
+      {% endif %}
+      {% if proximas %}
+      <section class="pila">
+        <h2>Próximos días</h2>
+        <ul class="proximas">
+          {% for p in proximas %}<li><a href="{% url 'calendario' agenda.id %}?mes={{ p.jornada.fecha|date:'Y-m' }}&amp;dia={{ p.jornada.fecha|date:'Y-m-d' }}">{{ p.dia|capfirst }}</a> <span class="suave">{% if p.jornada.no_atiende_en %}No atendés{% elif p.dados == 1 %}1 turno{% else %}{{ p.dados }} turnos{% endif %}</span></li>{% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+<p class="para-quien">Turno para {{ cuenta.nombre }}</p>
+<details class="otra-persona">
+  <summary>Es para otra persona</summary>
+  <div class="pila">
+    {% for c in otras %}
+    <button class="boton chico claro" form="cambiar-{{ c.id }}">{{ c.nombre }}</button>
+    {% endfor %}
+    <a href="{% url 'ingresar' %}?volver={{ request.path|urlencode }}">Entrar con otro DNI</a>
+  </div>
+</details>

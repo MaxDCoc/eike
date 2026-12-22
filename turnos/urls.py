@@ -1,10 +1,34 @@
 from django.conf import settings
 from django.urls import path
 
-from turnos.vistas import errores, secretaria
+from turnos.vistas import errores, ingreso, medico, paciente, publica, secretaria
 
 urlpatterns = [
+    # Sin ingresar
+    path("", publica.inicio, name="inicio"),
+    path("c/<slug:slug>", publica.consultorio, name="consultorio"),
+    path("c/<slug:slug>/estado", publica.estado, name="estado"),
+    path("confirmar/<str:token>", medico.confirmar, name="confirmar"),
     path("salud", errores.salud),
+    # Ingreso
+    path("ingresar", ingreso.ingresar, name="ingresar"),
+    path("ingresar/clave", ingreso.clave, name="clave"),
+    path("ingresar/nombre", ingreso.nombre, name="nombre"),
+    path("salir", ingreso.salir, name="salir"),
+    path("cuenta/elegir", ingreso.elegir_cuenta, name="elegir_cuenta"),
+    # Paciente
+    path("jornada/<int:jornada_id>/turno", paciente.sacar_turno, name="sacar_turno"),
+    path("jornada/<int:jornada_id>/mostrador", paciente.mostrador, name="mostrador"),
+    path("turno/<int:turno_id>/listo", paciente.listo, name="turno_listo"),
+    path("mis-turnos", paciente.mis_turnos, name="mis_turnos"),
+    path("mis-turnos/<int:turno_id>/cancelar", paciente.cancelar_turno, name="cancelar_turno"),
+    # Médico
+    path("agenda/<int:agenda_id>/hoy", medico.hoy, name="medico_hoy"),
+    path("agenda/<int:agenda_id>/calendario", medico.calendario, name="calendario"),
+    path("jornada/<int:jornada_id>/borrar", medico.borrar, name="borrar_jornada"),
+    path("jornada/<int:jornada_id>/atiendo", medico.atiendo, name="atiendo"),
+    # Secretaria
+    path("agenda/sw.js", secretaria.trabajador, name="trabajador"),
     path("agenda/<int:agenda_id>/lista", secretaria.pantalla, name="lista"),
     path("agenda/<int:agenda_id>/lista/foto", secretaria.foto, name="lista_foto"),
     path("jornada/<int:jornada_id>/lista/tomar", secretaria.tomar, name="lista_tomar"),
@@ -18,4 +42,6 @@ if settings.EN_DESARROLLO:
     urlpatterns += [
         path("dev/", desarrollo.panel, name="dev"),
         path("dev/entrar", desarrollo.entrar, name="dev_entrar"),
+        path("dev/reloj", desarrollo.cambiar_reloj, name="dev_reloj"),
+        path("dev/mensajes", desarrollo.mensajes, name="dev_mensajes"),
     ]

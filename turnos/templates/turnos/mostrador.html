@@ -1,0 +1,37 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Estoy en el consultorio{% endblock %}
+{% block contenido %}
+<section class="aparato"><div class="centro angosto"><h1>Anotarme en la fila de hoy</h1></div></section>
+<div class="centro angosto cuerpo">
+  <div class="ranura"><span></span></div>
+  <div class="colgando">
+    <form class="ticket principal" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="cuenta_id" value="{{ cuenta.id }}">
+      <input type="hidden" name="clave_envio" value="{{ clave_envio }}">
+      <div class="ticket-cuerpo pila">
+        <p>{{ jornada.agenda.medico_nombre }}, {{ dia }}. Esto es para cuando ya te toca que te anoten.</p>
+        {% include "turnos/_para_quien.html" %}
+      </div>
+      <div class="ticket-talon pila">
+        {% if ya_tiene %}
+        <p class="aviso">{{ cuenta.nombre_corto }} ya tiene turno para ese día. Es el {{ ya_tiene.numero }}.</p>
+        <a class="boton ancho" href="{% url 'mis_turnos' %}">Ver mis turnos</a>
+        {% elif not es_hoy %}
+        <p class="aviso">El código sirve solo el día de atención.</p>
+        <a class="boton ancho" href="{% url 'consultorio' jornada.agenda.consultorio.slug %}">Volver al consultorio</a>
+        {% else %}
+        {% if error %}<p class="aviso error" role="alert" id="error">{{ error }}</p>{% endif %}
+        <div class="campo">
+          <label for="codigo">Pedile el código a la secretaria</label>
+          <input class="clave" id="codigo" name="codigo" inputmode="numeric" autocomplete="off" maxlength="4" required{% if error %} aria-invalid="true" aria-describedby="error" autofocus{% endif %}>
+          <p class="ayuda">Son 4 números. Están en su pantalla.</p>
+        </div>
+        <button class="boton ancho">Anotarme</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% include "turnos/_cambiar_cuenta.html" %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Tu clave{% endblock %}
+{% block contenido %}
+<div class="pantalla-chica">
+  <form class="hoja" method="post">
+    {% csrf_token %}
+    <h1>Poné la clave</h1>
+    <p>Si los datos coinciden, te llega una clave por WhatsApp al {{ celular }}.</p>
+    {% if error %}<p class="aviso error" role="alert" id="error">{{ error }}</p>{% endif %}
+    <div class="campo">
+      <label for="clave">Clave de 6 números</label>
+      <input class="clave" id="clave" name="clave" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required autofocus data-completa="6"{% if error %} aria-invalid="true" aria-describedby="error"{% endif %}>
+    </div>
+    <button class="boton ancho">Entrar</button>
+    <p class="suave" data-aparece-en="60">¿No llegó? Revisá el DNI y el celular, o pedí ayuda en el consultorio.</p>
+    <p><a href="{% url 'ingresar' %}">Corregir mis datos o pedir otra</a></p>
+    {% if EN_DESARROLLO %}<p class="aviso">Modo prueba{% if clave_de_prueba %}: tu clave es {{ clave_de_prueba }}{% endif %}</p>{% endif %}
+  </form>
+</div>
+{% endblock %}

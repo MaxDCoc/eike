@@ -1,0 +1,50 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Modo prueba{% endblock %}
+{% block contenido %}
+<section class="aparato recta"><div class="centro">
+  <h1>Modo prueba</h1>
+  <p class="suave">Personas inventadas, WhatsApp de mentira y un reloj que podés adelantar. Esta página no existe en la versión publicada.</p>
+</div></section>
+<div class="centro dev">
+  <section class="pila">
+    <h2>Recorrido de un día completo</h2>
+    <p>Cada botón pone la hora de ese momento y entra como esa persona.</p>
+    <ol class="recorrido">
+      {% for p in pasos %}
+      <li>
+        <div><h3>{{ p.titulo }}</h3><p>{{ p.que }}</p><p class="suave">{{ p.cuando|date:"l j"|capfirst }}, {{ p.cuando|date:"H:i" }}</p></div>
+        <form method="post" action="{% url 'dev_entrar' %}">{% csrf_token %}
+          <input type="hidden" name="momento" value="{{ p.momento }}"><input type="hidden" name="volver" value="{{ p.ruta }}">
+          {% if p.cuenta %}<input type="hidden" name="cuenta_id" value="{{ p.cuenta.id }}">{% endif %}
+          <button class="boton chico">{{ p.boton }}</button>
+        </form>
+      </li>
+      {% empty %}<li><div><p>No hay datos de prueba cargados. Tocá Empezar de nuevo.</p></div></li>
+      {% endfor %}
+    </ol>
+  </section>
+  <div class="pila-grande">
+    <section class="hoja pila">
+      <h2>El reloj de Eike</h2>
+      <p class="reloj">{{ ahora|date:"l j"|capfirst }}, <b>{{ ahora|date:"H:i" }}</b>{% if simulado %} <span class="etiqueta">adelantado</span>{% endif %}</p>
+      <form class="acciones" method="post" action="{% url 'dev_reloj' %}">{% csrf_token %}
+        <button class="boton chico claro" name="accion" value="adelantar">Adelantar 15 minutos</button>
+        {% if simulado %}<button class="boton chico claro" name="accion" value="real">Hora real</button>{% endif %}
+      </form>
+    </section>
+    <section class="hoja pila">
+      <h2>Entrar como</h2>
+      <ul class="entrar-como">
+        {% for m in equipo %}<li><form method="post" action="{% url 'dev_entrar' %}">{% csrf_token %}<input type="hidden" name="cuenta_id" value="{{ m.cuenta_id }}"><input type="hidden" name="volver" value="{% if m.rol == 'medico' %}{% url 'medico_hoy' m.agenda_id %}{% else %}{% url 'lista' m.agenda_id %}{% endif %}"><button class="enlace-boton">{{ m.cuenta.nombre }}</button> <span class="suave">{{ m.get_rol_display|lower }}, DNI {{ m.cuenta.dni }}</span></form></li>{% endfor %}
+        {% for c in pacientes %}<li><form method="post" action="{% url 'dev_entrar' %}">{% csrf_token %}<input type="hidden" name="cuenta_id" value="{{ c.id }}"><input type="hidden" name="volver" value="{% url 'mis_turnos' %}"><button class="enlace-boton">{{ c.nombre }}</button> <span class="suave">DNI {{ c.dni }}</span></form></li>{% endfor %}
+      </ul>
+    </section>
+    <section class="hoja pila">
+      <h2>Más</h2>
+      <a href="{% url 'dev_mensajes' %}">Los WhatsApp que saldrían</a>
+      <a href="/admin/">Panel para dar de alta consultorios</a>
+      <form method="post" action="{% url 'dev_reloj' %}">{% csrf_token %}<button class="enlace-boton" name="accion" value="empezar">Empezar de nuevo (borra los datos de prueba)</button></form>
+    </section>
+  </div>
+</div>
+{% endblock %}

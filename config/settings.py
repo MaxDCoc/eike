@@ -30,7 +30,8 @@ NOMBRE_APP = "Eike"
 RESPONSABLE_NOMBRE = leer("RESPONSABLE_NOMBRE", "Eike")
 RESPONSABLE_CONTACTO = leer("RESPONSABLE_CONTACTO", "")
 
-DEBUG = EN_DESARROLLO and leer("DEBUG", "1") == "1"
+# Apagado también en desarrollo: así se ven las mismas páginas de error que va a ver la gente.
+DEBUG = EN_DESARROLLO and leer("DEBUG", "0") == "1"
 SECRET_KEY = leer("SECRET_KEY", "solo-para-desarrollo-no-publicar" if EN_DESARROLLO else "")
 ALLOWED_HOSTS = lista("HOSTS") or (["localhost", "127.0.0.1", "[::1]"] if EN_DESARROLLO else [])
 CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if not EN_DESARROLLO]
@@ -38,6 +39,7 @@ SITIO = leer("SITIO", "http://localhost:8000" if EN_DESARROLLO else "").rstrip("
 
 # WhatsApp: "simulada" guarda los mensajes y los muestra en /dev/mensajes.
 MENSAJERIA = leer("MENSAJERIA", "simulada" if EN_DESARROLLO else "")
+CLAVES_POR_DIA = int(leer("CLAVES_POR_DIA", "500"))
 WHATSAPP_TOKEN = leer("WHATSAPP_TOKEN")
 WHATSAPP_NUMERO_ID = leer("WHATSAPP_NUMERO_ID")
 WHATSAPP_VERSION = leer("WHATSAPP_VERSION", "v24.0")
@@ -114,6 +116,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
+WHITENOISE_USE_FINDERS = WHITENOISE_AUTOREFRESH = EN_DESARROLLO
 STATIC_ROOT = BASE_DIR / "estaticos"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

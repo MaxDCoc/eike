@@ -1,0 +1,23 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<div class="pantalla-chica">
+  <form class="hoja" method="post" action="{% url 'ingresar' %}">
+    {% csrf_token %}
+    <input type="hidden" name="volver" value="{{ volver }}">
+    <h1>Ingresar</h1>
+    {% if error %}<p class="aviso error" role="alert" id="error">{{ error }}</p>{% endif %}
+    <div class="campo">
+      <label for="dni">DNI</label>
+      <input id="dni" name="dni" value="{{ dni|default:'' }}" inputmode="numeric" autocomplete="username" maxlength="12" required {% if codigo == 'dni_invalido' %}aria-invalid="true" aria-describedby="error" autofocus{% elif not dni %}autofocus{% endif %}>
+    </div>
+    <div class="campo">
+      <label for="celular">Celular</label>
+      <input id="celular" name="celular" value="{{ celular|default:'' }}" type="tel" autocomplete="tel-national" maxlength="25" required aria-describedby="ayuda-celular{% if codigo == 'celular_invalido' %} error" aria-invalid="true" autofocus{% else %}"{% endif %}>
+      <p class="ayuda" id="ayuda-celular">Con código de área: 3777 400123</p>
+    </div>
+    <button class="boton ancho">Mandame la clave</button>
+    <p class="suave">Te llega por WhatsApp. No hace falta contraseña ni instalar nada.</p>
+  </form>
+</div>
+{% endblock %}

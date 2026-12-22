@@ -1,0 +1,14 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}No atiende{% endblock %}
+{% block contenido %}
+<div class="pantalla-chica"><div class="hoja">
+  <h1>{{ titulo }} {{ cuando }}?</h1>
+  {% if cancela %}<p><strong>{{ cancela }}.</strong> {% if avisa %}Les avisamos por WhatsApp a quienes lo sacaron por la app.{% endif %}</p>{% else %}<p>No hay turnos dados. En la página del consultorio va a decir que no atiende.</p>{% endif %}
+  <p>No se puede deshacer.</p>
+  <form class="acciones parejas" method="post" action="{{ accion }}">{% csrf_token %}
+    <input type="hidden" name="seguro" value="1">
+    <button class="boton rojo" name="respuesta" value="no_atiende">Sí, avisar</button>
+    <a class="boton claro" href="{{ volver }}">Volver atrás</a>
+  </form>
+</div></div>
+{% endblock %}

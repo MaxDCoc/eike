@@ -1,0 +1,4 @@
+<nav class="pestanas claras" aria-label="Pantallas del médico">
+  <a class="pestana" href="{% url 'medico_hoy' agenda.id %}"{% if cual == "hoy" %} aria-current="page"{% endif %}>Mi día</a>
+  <a class="pestana" href="{% url 'calendario' agenda.id %}"{% if cual == "calendario" %} aria-current="page"{% endif %}>Mi calendario</a>
+</nav>

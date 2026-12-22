@@ -1,0 +1,17 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Confirmar{% endblock %}
+{% block contenido %}
+{% if vencido %}
+<div class="pantalla-chica"><div class="hoja">
+  <h1>Este link ya no sirve. Entrá con tu DNI.</h1>
+  <p>Los links duran hasta que termina el día de atención.</p>
+  <a class="boton ancho" href="{% url 'ingresar' %}">Ingresar</a>
+</div></div>
+{% else %}
+<section class="aparato"><div class="centro angosto"><h1>{{ agenda.medico_nombre }}</h1><p class="suave">{{ agenda.consultorio.nombre }}</p></div></section>
+<div class="centro angosto cuerpo">
+  <div class="ranura"><span></span></div>
+  <div class="colgando"><div class="ticket principal"><div class="ticket-cuerpo pila">{% include "turnos/_pregunta.html" with accion=request.path %}</div></div></div>
+</div>
+{% endif %}
+{% endblock %}

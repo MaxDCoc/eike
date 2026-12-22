@@ -1,0 +1,63 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Mis turnos{% endblock %}
+{% block contenido %}
+<section class="aparato"><div class="centro">
+  <h1>{% if sesion.otras %}Mis turnos{% else %}Turnos de {{ request.cuenta.nombre_corto }}{% endif %}</h1>
+  {% if sesion.otras %}
+  <div class="pestanas claras" role="group" aria-label="Ver los turnos de">
+    {% for c in sesion.abiertas %}
+    <form method="post" action="{% url 'elegir_cuenta' %}">{% csrf_token %}<input type="hidden" name="cuenta_id" value="{{ c.id }}"><button class="pestana"{% if c == request.cuenta %} aria-current="true"{% endif %}>{{ c.nombre_corto }}</button></form>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div></section>
+<div class="centro cuerpo" id="mis-turnos-vivo" data-vivo hx-get="{% url 'mis_turnos' %}" hx-select="#mis-turnos-vivo" hx-swap="outerHTML" hx-trigger="every 20s, volvio" hx-headers='{"X-Actualizar":"1"}'>
+  <div class="ranura"><span></span></div>
+  <div class="colgando">
+    <ul class="tickets">
+      {% for t in tarjetas %}
+      <li class="ticket{% if forloop.first %} principal{% endif %}{% if t.lugar.aviso %} apagado{% endif %}">
+        <div class="ticket-cuerpo con-numero">
+          <p><strong>{% if t.es_hoy %}Hoy, {{ t.dia }}{% else %}{{ t.dia|capfirst }}{% endif %}</strong></p>
+          <b class="numero" data-numero-de="t{{ t.turno.id }}"><span class="solo-lector">Número </span>{{ t.turno.numero }}</b>
+          <p>{{ t.jornada.agenda.medico_nombre }}</p>
+          <p class="suave">{{ t.jornada.agenda.consultorio.direccion }}</p>
+        </div>
+        <div class="ticket-talon pila">
+          {% if t.turno.motivo == "no_atiende" %}
+          <p class="aviso error">El médico no atiende ese día. Sacá otro turno.</p>
+          <a class="boton ancho" id="otro-{{ t.turno.id }}" href="{% url 'consultorio' t.jornada.agenda.consultorio.slug %}">Ver otros días</a>
+          {% elif t.turno.cancelado_en %}
+          <p class="aviso error">El consultorio canceló este turno. Llamá al {{ t.jornada.agenda.consultorio.telefono }}.</p>
+          {% else %}
+          {% if t.es_hoy %}
+            {% with l=t.lugar %}{% include "turnos/_lugar.html" %}{% endwith %}
+            <p>{% if t.jornada.numero_actual %}Van por el {{ t.jornada.numero_actual }}. Visto a las {{ t.jornada.ultimo_movimiento|date:"H:i" }}.{% else %}Empieza a las {{ t.jornada.hora_inicio|date:"H:i" }}. El médico todavía no llegó.{% endif %}</p>
+          {% else %}
+            <p>Empieza a las {{ t.jornada.hora_inicio|date:"H:i" }}. Pagás en el consultorio.</p>
+          {% endif %}
+          <a class="boton ancho" id="ver-{{ t.turno.id }}" href="{% url 'consultorio' t.jornada.agenda.consultorio.slug %}">Ver el consultorio</a>
+          {% if t.se_puede_cancelar %}
+          <details class="cancelar">
+            <summary>No puedo ir</summary>
+            <form class="pila" method="post" action="{% url 'cancelar_turno' t.turno.id %}">{% csrf_token %}
+              <input type="hidden" name="cuenta_id" value="{{ request.cuenta.id }}">
+              <p>El número {{ t.turno.numero }} queda para otra persona.</p>
+              <button class="boton ancho rojo">Cancelar turno</button>
+            </form>
+          </details>
+          {% endif %}
+          {% endif %}
+        </div>
+      </li>
+      {% empty %}
+      <li class="ticket principal">
+        <div class="ticket-cuerpo pila"><h2>Todavía no tenés turnos</h2><p>Elegí el consultorio y el día. Tarda menos de un minuto.</p></div>
+        <div class="ticket-talon"><a class="boton ancho" href="/">Buscar turno</a></div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <p class="sin-conexion" data-sin-conexion hidden>Sin conexión. Datos de las {{ ahora|date:"H:i" }}</p>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{
+  "name": "Eike",
+  "short_name": "Eike",
+  "description": "Turnos y fila de los consultorios de Goya",
+  "lang": "es-AR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#3D2A8C",
+  "theme_color": "#3D2A8C",
+  "icons": [
+    { "src": "marca/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "marca/icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

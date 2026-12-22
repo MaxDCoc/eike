@@ -73,8 +73,8 @@ def destino_seguro(request, volver: str | None, defecto: str = "/") -> str:
     return defecto
 
 
-def ir_a_ingresar(request):
-    volver = request.get_full_path() if request.method == "GET" else "/"
+def ir_a_ingresar(request, volver: str | None = None):
+    volver = volver or (request.get_full_path() if request.method == "GET" else "/")
     return redirect(f"/ingresar?volver={quote(volver)}")
 
 

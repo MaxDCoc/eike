@@ -1,0 +1,19 @@
+<div class="ranura"><span></span></div>
+<div class="colgando">
+  <ul class="tickets">
+    {% for c, agendas in consultorios %}
+    <li><a class="ticket enlace-ticket{% if forloop.first %} principal{% endif %}" href="{% url 'consultorio' c.slug %}">
+      <div class="ticket-cuerpo">
+        <h2>{{ c.nombre }}</h2>
+        <p class="suave">{{ c.direccion }}</p>
+        {% for v in agendas %}
+        <div class="estado {{ v.hoy.clase }}"><p><strong class="medico">{{ v.agenda.medico_nombre }}</strong> <span class="situacion">{{ v.hoy.titulo }}{% if v.hoy.adentro %}. Van por el {{ v.hoy.adentro }}{% endif %}</span></p></div>
+        {% endfor %}
+      </div>
+      <div class="ticket-talon"><span class="boton ancho">Ver turnos</span></div>
+    </a></li>
+    {% empty %}
+    <li class="ticket"><div class="ticket-cuerpo"><h2>Todavía no hay consultorios</h2><p>Se cargan desde el panel.</p></div></li>
+    {% endfor %}
+  </ul>
+</div>

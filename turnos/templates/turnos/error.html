@@ -1,1 +1,19 @@
-<!doctype html><title>Eike</title>error
+{% extends "turnos/base.html" %}
+{% block titulo %}{% if codigo == 404 %}No está acá{% elif codigo == 403 %}La página venció{% else %}Algo falló{% endif %}{% endblock %}
+{% block contenido %}
+<div class="pantalla-chica">
+  <div class="hoja">
+    {% if codigo == 404 %}
+      <h1>Esta página no está</h1>
+      <p>El link puede estar mal copiado, o el turno era de otra cuenta.</p>
+    {% elif codigo == 403 %}
+      <h1>La página quedó vieja</h1>
+      <p>Pasó mucho tiempo desde que la abriste. Volvé a entrar y probá de nuevo: no se guardó nada.</p>
+    {% else %}
+      <h1>Algo falló de nuestro lado</h1>
+      <p>Probá de nuevo en un minuto. Si sigue igual, llamá al consultorio.</p>
+    {% endif %}
+    <a class="boton" href="/">Ir al inicio</a>
+  </div>
+</div>
+{% endblock %}

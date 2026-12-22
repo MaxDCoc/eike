@@ -1,6 +1,8 @@
 """Datos inventados para las pruebas. Todo pasa en enero de 2027, hora argentina."""
 
+import re
 from datetime import datetime, time
+from html import unescape
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -44,3 +46,10 @@ def crear_cuenta(n: int = 1, nombre: str | None = None, celular: str | None = No
 
 def dar_rol(cuenta: Cuenta, agenda: Agenda, rol: str) -> Membresia:
     return Membresia.objects.create(cuenta=cuenta, agenda=agenda, rol=rol)
+
+
+def texto(respuesta) -> str:
+    """Lo que se lee en la página: sin etiquetas y con espacios simples."""
+    html = respuesta.content.decode()
+    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.S)
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())

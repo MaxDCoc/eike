@@ -1,0 +1,56 @@
+{% for v in agendas %}
+<section class="agenda" aria-label="{{ v.agenda.medico_nombre }}">
+  <div class="izquierda">
+    <div class="ranura"><span></span></div>
+    <div class="colgando">
+      <div class="ticket{% if forloop.first %} principal{% endif %}">
+        <div class="ticket-cuerpo">
+          <h2>{{ v.agenda.medico_nombre }}</h2>
+          <p class="suave">{{ v.agenda.especialidad }}</p>
+          <div class="estado {{ v.hoy.clase }}"><p><strong>{{ v.hoy.titulo }}</strong>{% if v.hoy.detalle %} <span>{{ v.hoy.detalle }}</span>{% endif %}</p></div>
+          {% if v.hoy.llamar %}<a class="boton ancho" id="llamar-{{ v.agenda.id }}" href="tel:{{ telefono }}">Llamar al {{ consultorio.telefono }}</a>{% endif %}
+          {% if v.hoy.adentro %}
+          <p class="van">Van por el número <b class="numero" data-numero-de="{{ v.agenda.id }}">{{ v.hoy.adentro }}</b></p>
+          <p class="visto">Visto a las {{ v.hoy.jornada.ultimo_movimiento|date:"H:i" }}</p>
+          {% elif v.hoy.llegada %}
+          <p>{{ v.hoy.llegada }}</p>
+          {% endif %}
+        </div>
+        {% if v.hoy.lugares or v.hoy.abierto %}
+        <div class="ticket-talon pila">
+          {% for l in v.hoy.lugares %}{% include "turnos/_lugar.html" %}{% endfor %}
+          {% if v.hoy.abierto and not v.hoy.lugares %}
+          <p>La fila es desde las {{ v.hoy.jornada.hora_fila|date:"H:i" }}. La secretaria anota desde las {{ v.hoy.jornada.hora_anotan|date:"H:i" }}.</p>
+          <a class="boton ancho claro" id="aca-{{ v.agenda.id }}" href="{% url 'mostrador' v.hoy.jornada.id %}">Estoy en el consultorio</a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <p class="sin-conexion" data-sin-conexion hidden>Sin conexión. Datos de las {{ ahora|date:"H:i" }}</p>
+  </div>
+  <div class="derecha pila">
+    <h2>Próximos días</h2>
+    {% if v.dias %}
+    <ul class="fechas">
+      {% for d in v.dias %}
+      <li class="fecha{% if not d.se_puede_sacar and not d.lugar %} llena{% endif %}">
+        <span class="almanaque" aria-hidden="true"><b>{{ d.jornada.fecha.day }}</b><span>{{ d.mes|slice:":3" }}</span></span>
+        <div>
+          <strong>{{ d.semana|capfirst }}<span class="resto"> {{ d.jornada.fecha.day }} de {{ d.mes }}</span></strong>
+          <small>{{ d.detalle }}</small>
+        </div>
+        {% if d.lugar and not d.lugar.aviso %}
+        <a class="boton chico claro" id="mio-{{ d.jornada.id }}" href="{% url 'mis_turnos' %}">Sos el {{ d.lugar.numero }}</a>
+        {% elif d.se_puede_sacar %}
+        <a class="boton chico" id="sacar-{{ d.jornada.id }}" href="{% url 'sacar_turno' d.jornada.id %}" aria-label="Sacar turno para el {{ d.nombre }}">Sacar<span class="solo-pc"> turno</span></a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="suave">Todavía no hay otros días marcados.</p>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}

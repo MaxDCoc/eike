@@ -51,3 +51,17 @@ def hora(monkeypatch):
     r = RelojDePrueba()
     monkeypatch.setattr(reloj, "ahora", lambda: r.valor)
     return r
+
+
+@pytest.fixture(autouse=True)
+def mensajes(tmp_path, monkeypatch):
+    """Los WhatsApp simulados de cada prueba. Devuelve una función que los lee."""
+    from turnos.mensajeria import simulada
+
+    monkeypatch.setattr(simulada, "ARCHIVO", tmp_path / "mensajes.jsonl")
+    return simulada.leer
+
+
+@pytest.fixture(autouse=True)
+def sin_reloj_simulado(tmp_path, monkeypatch):
+    monkeypatch.setattr(reloj, "ARCHIVO", tmp_path / "reloj.json")

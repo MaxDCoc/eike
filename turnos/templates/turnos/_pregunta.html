@@ -1,0 +1,16 @@
+{% if p.no_atiende %}
+<div class="estado no_atiende"><p><strong>{{ p.dia|capfirst }}: no atiende</strong> <span>Se cancelaron los turnos y se avisó por WhatsApp a quienes los sacaron por la app.</span></p></div>
+{% else %}
+  {% if p.contestado %}
+  <div class="estado confirmado"><p><strong>{% if p.llego %}Ya empezaste{% else %}{{ p.respuesta }} {{ p.cuando }}{% endif %}</strong> <span>{% if p.llego %}Desde las{% else %}Lo dijiste a las{% endif %} {{ p.a_las|date:"H:i" }}. {% if p.dados == 1 %}Hay 1 turno dado{% else %}Hay {{ p.dados }} turnos dados{% endif %}.</span></p></div>
+  {% else %}
+  <div>
+    <h2>{{ p.pregunta }}</h2>
+    <p class="suave">{% if p.anoche %}Anoche dijiste que sí. Confirmalo hoy, así la gente sale tranquila de su casa.{% else %}{{ p.dia|capfirst }}, desde las {{ p.jornada.hora_inicio|date:"H:i" }}. La gente lo ve antes de salir de su casa.{% endif %}</p>
+  </div>
+  {% endif %}
+  <form class="acciones parejas" method="post" action="{{ accion }}">{% csrf_token %}
+    {% if not p.contestado %}<button class="boton" name="respuesta" value="atiende">{{ p.si }}</button>{% endif %}
+    <button class="boton {% if p.contestado %}claro chico{% else %}rojo{% endif %}" name="respuesta" value="no_atiende">{{ p.no }}</button>
+  </form>
+{% endif %}

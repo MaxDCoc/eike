@@ -99,7 +99,7 @@ class Cuenta(models.Model):
     dni = models.CharField("DNI", max_length=8, unique=True)
     nombre = models.CharField(max_length=80)
     celular = models.CharField(max_length=20)
-    acepto_en = models.DateTimeField("aceptó el aviso el")
+    acepto_en = models.DateTimeField("aceptó el aviso el", null=True, blank=True, editable=False)
     version = models.PositiveIntegerField(default=1, editable=False)
 
     class Meta:
@@ -214,6 +214,13 @@ class IntentoIngreso(models.Model):
     creado_en = models.DateTimeField(db_index=True)
 
 
+class CodigoErrado(models.Model):
+    """Códigos del mostrador mal escritos, para que nadie los adivine probando."""
+
+    cuenta = models.ForeignKey(Cuenta, on_delete=models.CASCADE)
+    creado_en = models.DateTimeField()
+
+
 class Mensaje(models.Model):
     """WhatsApp por enviar o enviado."""
 
@@ -229,6 +236,8 @@ class Mensaje(models.Model):
     estado = models.CharField(max_length=9, choices=Estado, default=Estado.PENDIENTE, db_index=True)
     intentos = models.PositiveSmallIntegerField(default=0)
     creado_en = models.DateTimeField()
+    vence_en = models.DateTimeField(null=True, blank=True)
+    intentar_desde = models.DateTimeField(null=True, blank=True)
     enviado_en = models.DateTimeField(null=True, blank=True)
     error = models.CharField(max_length=200, blank=True)
 

@@ -1,0 +1,24 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}Sos el número {{ turno.numero }}{% endblock %}
+{% block contenido %}
+<section class="aparato"><div class="centro angosto"><h1>Listo. Sos el número {{ turno.numero }}</h1></div></section>
+<div class="centro angosto cuerpo">
+  <div class="ranura"><span></span></div>
+  <div class="colgando">
+    <div class="ticket principal imprimir">
+      <div class="ticket-cuerpo con-numero">
+        <p class="suave">{{ turno.nombre }}</p>
+        <b class="numero" aria-hidden="true">{{ turno.numero }}</b>
+        <p><strong>{{ dia|capfirst }}</strong></p>
+        <p>{{ jornada.agenda.medico_nombre }}. Empieza a las {{ jornada.hora_inicio|date:"H:i" }}.</p>
+      </div>
+      <div class="ticket-talon pila">
+        <p>Pagás en el consultorio, {{ jornada.agenda.consultorio.direccion }}.</p>
+        <p>{% if es_hoy %}Seguí por qué número van desde el celular.{% else %}Antes de salir de tu casa, mirá si confirmó que atiende.{% endif %}</p>
+        <a class="boton ancho" href="{% url 'consultorio' jornada.agenda.consultorio.slug %}">{% if es_hoy %}Ver por qué número van{% else %}Ver el consultorio{% endif %}</a>
+        <a class="boton ancho claro" href="{% url 'mis_turnos' %}">Mis turnos</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

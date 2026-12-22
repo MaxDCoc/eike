@@ -1,0 +1,13 @@
+{% extends "turnos/base.html" %}
+{% block titulo %}WhatsApp de prueba{% endblock %}
+{% block contenido %}
+<section class="aparato recta"><div class="centro angosto"><h1>WhatsApp de prueba</h1><p class="suave">Lo que le llegaría a cada celular. El más nuevo, arriba.</p></div></section>
+<div class="centro angosto dev-mensajes" id="mensajes-vivos" data-vivo hx-get="{% url 'dev_mensajes' %}" hx-select="#mensajes-vivos" hx-swap="outerHTML" hx-trigger="every 4s, volvio">
+  <ul class="pila">
+    {% for m in mensajes %}
+    <li><p class="suave">Para {{ m.para }}, {{ m.celular }}</p><div class="globo"><p>{{ m.texto }}</p>{% if m.link %}<a id="link-{{ forloop.revcounter }}" href="{{ m.link }}">Contestar</a>{% endif %}<small>{{ m.en|date:"D j, H:i" }}</small></div></li>
+    {% empty %}<li class="hoja"><p>Todavía no salió ninguno. Salen al pedir la clave para ingresar, la noche anterior a cada día de atención y cuando el médico avisa que no atiende.</p></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}
