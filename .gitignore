@@ -18,3 +18,6 @@ turnos/static/turnos/lista/
 test-results/
 # Trabajo de los asistentes
 .superpowers/
+
+# Documentos de planificación y copia del historial: no se publican
+/privado/
