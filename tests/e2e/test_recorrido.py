@@ -75,17 +75,18 @@ def test_los_diez_pasos(
 ):
     publica = f"{base}/c/{agenda.consultorio.slug}"
 
-    # 1. El médico marca un día con 12 cupos, 4 para la app. De paso, otros dos días.
+    # 1. La secretaria marca un día con 12 cupos, 4 para la app. De paso, otros dos días.
     hora.poner(11, "10:00")
-    del_medico = otro_equipo()
-    abrir_sesion(del_medico.context, base, medico)
-    del_medico.goto(f"{base}/agenda/{agenda.id}/calendario")
+    de_la_secretaria = otro_equipo()
+    abrir_sesion(de_la_secretaria.context, base, secretaria)
+    de_la_secretaria.goto(f"{base}/agenda/{agenda.id}/calendario")
     for dia in ("martes 12", "miércoles 13", "jueves 14"):
-        del_medico.get_by_role("checkbox", name=re.compile(dia)).check()
-    del_medico.get_by_label("Cuántos atendés").fill("12")
-    del_medico.get_by_label("De esos, por la app").fill("4")
-    del_medico.get_by_role("button", name="Marcar 3 días").click()
-    expect(del_medico.get_by_role("link", name=re.compile("martes 12"))).to_be_visible()
+        de_la_secretaria.get_by_role("checkbox", name=re.compile(dia)).check()
+    de_la_secretaria.get_by_role("spinbutton", name="Cuántos atiende").fill("12")
+    de_la_secretaria.get_by_role("spinbutton", name="De esos, por la app").fill("4")
+    expect(de_la_secretaria.get_by_text("8 para la fila y 4 para la app")).to_be_visible()
+    de_la_secretaria.get_by_role("button", name="Marcar 3 días").click()
+    expect(de_la_secretaria.get_by_role("link", name=re.compile("martes 12"))).to_be_visible()
     martes, miercoles, jueves = Jornada.objects.order_by("fecha")
     assert [martes.cupo_set.count(), martes.cupo_set.filter(canal="app").count()] == [12, 4]
 
@@ -137,6 +138,7 @@ def test_los_diez_pasos(
     hora.poner(12, "14:05")
     vecino.reload()
     expect(vecino.get_by_text("Hoy no confirmó. Llamá antes de ir")).to_be_visible()
+    del_medico = otro_equipo()
     del_medico.goto(f"{base}/agenda/{agenda.id}/hoy")
     # Pasaron más de 24 horas desde que ingresó.
     expect(del_medico.get_by_role("heading", name="Ingresar")).to_be_visible()
@@ -182,8 +184,8 @@ def test_los_diez_pasos(
 
     # 8. En otro día, el médico marca que no atiende: la página cambia y a quien sacó turno le llega un WhatsApp.
     tomar_por_app(miercoles.id, crear_cuenta(60, "Zulema Inventada"), uuid4(), hora.valor)
-    del_medico.goto(f"{base}/agenda/{agenda.id}/calendario?mes=2027-01&dia=2027-01-13")
-    del_medico.get_by_role("button", name="No atiendo").click()
+    del_medico.goto(f"{base}/agenda/{agenda.id}/hoy")
+    del_medico.get_by_role("button", name="No atiendo el miércoles 13").click()
     del_medico.get_by_role("button", name="Sí, avisar").click()
     expect(del_medico.get_by_role("button", name="Sí, avisar")).to_have_count(0)
     vecino.goto(publica)

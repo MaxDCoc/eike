@@ -15,6 +15,7 @@ export interface Api {
   aplicar(jornadaId: number, equipo: string, ops: Operacion[]): Promise<{ resultados: Resultado[]; foto: Foto }>
   tomar(jornadaId: number, equipo: string, forzar: boolean): Promise<{ foto: Foto }>
   responder(jornadaId: number, equipo: string, respuesta: string): Promise<{ foto: Foto }>
+  cupos(jornadaId: number, equipo: string, app: number): Promise<{ foto: Foto }>
 }
 
 const PACIENCIA = 15_000
@@ -55,4 +56,5 @@ export const api: Api = {
     enviar(`/jornada/${jornadaId}/lista/aplicar`, { equipo, operaciones }),
   tomar: (jornadaId, equipo, forzar) => enviar(`/jornada/${jornadaId}/lista/tomar`, { equipo, forzar }),
   responder: (jornadaId, equipo, respuesta) => enviar(`/jornada/${jornadaId}/respuesta`, { equipo, respuesta }),
+  cupos: (jornadaId, equipo, app) => enviar(`/jornada/${jornadaId}/lista/cupos`, { equipo, app }),
 }

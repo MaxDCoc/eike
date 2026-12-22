@@ -28,6 +28,7 @@
         <p class="aviso">Ya no quedan turnos por la app para ese día.</p>
         <a class="boton ancho" href="{% url 'consultorio' jornada.agenda.consultorio.slug %}">Ver otros días</a>
         {% else %}
+        {% if es_hoy %}<p class="aviso">Es para hoy: salí con tiempo.{% if jornada.numero_actual %} Ya van por el {{ jornada.numero_actual }}.{% endif %}</p>{% endif %}
         <button class="boton ancho">Confirmar turno</button>
         <p class="suave">Pagás en el consultorio. Si no podés ir, cancelalo desde Mis turnos.</p>
         {% endif %}

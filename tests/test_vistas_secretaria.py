@@ -25,6 +25,7 @@ def rutas(agenda, jornada):
         ("post", f"/jornada/{jornada.id}/lista/tomar"),
         ("post", f"/jornada/{jornada.id}/lista/aplicar"),
         ("post", f"/jornada/{jornada.id}/respuesta"),
+        ("post", f"/jornada/{jornada.id}/lista/cupos"),
     ]
 
 
@@ -162,3 +163,14 @@ def test_respuesta_del_medico_desde_la_lista(client, hora, secretaria, jornada):
     assert r.json()["foto"]["estado"] == "no_atiende"
     r = enviar(client, f"/jornada/{jornada.id}/respuesta", {"respuesta": "atiende"})
     assert (r.status_code, r.json()["codigo"]) == (409, "ya_no_atiende")
+
+
+def test_ofrecer_en_la_app_los_que_sobran(client, hora, secretaria, jornada):
+    entrar(client, secretaria)
+    ruta = f"/jornada/{jornada.id}/lista/cupos"
+    f = enviar(client, ruta, {"equipo": EQUIPO, "app": 5}).json()["foto"]
+    assert (f["libres_app"], f["libres_fila"]) == (5, [1, 2, 3, 4, 5, 6, 7])
+    r = enviar(client, ruta, {"equipo": EQUIPO, "app": 13})
+    assert (r.status_code, r.json()["codigo"]) == (409, "no_alcanzan")
+    for malo in (None, -1, "5", True, 1000):
+        assert enviar(client, ruta, {"equipo": EQUIPO, "app": malo}).status_code == 400

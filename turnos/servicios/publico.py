@@ -50,6 +50,7 @@ class Hoy:
     llegada: str = ""
     lugares: list[Lugar] = field(default_factory=list)
     abierto: bool = False
+    por_la_app: str = ""
 
     @property
     def tengo(self) -> str:
@@ -69,6 +70,10 @@ def _hora(momento: datetime) -> str:
 
 def contar(n: int, uno: str, varios: str) -> str:
     return f"{n} {uno if n == 1 else varios}"
+
+
+def quedan_turnos(n: int) -> str:
+    return f"Queda{'n' if n > 1 else ''} {contar(n, 'turno', 'turnos')}"
 
 
 def decir_numeros(lugares: list[Lugar]) -> str:
@@ -119,6 +124,9 @@ def _hoy(jornada: Jornada | None, mios: list[Lugar], ahora: datetime) -> Hoy:
         hoy.adentro = 0
         return hoy
     hoy.abierto = True
+    # Solo si la secretaria ofreció los números que sobran: por sí sola, la app cierra el día anterior.
+    if quedan := disponibles(jornada, ahora).app:
+        hoy.por_la_app = f"{quedan_turnos(quedan)} por la app para hoy"
     confirmada = confirmada_por(jornada, confirmaciones)
     if estado == "confirmado":
         hoy.titulo = "Hoy atiende"
@@ -152,7 +160,7 @@ def _dia(jornada: Jornada, mios: list[Lugar], ahora: datetime) -> Dia:
         elif lugares.fila == 1:
             detalle = "La app ya cerró. Queda 1 por fila"
     elif lugares.app:
-        detalle = f"Queda{'n' if lugares.app > 1 else ''} {contar(lugares.app, 'turno', 'turnos')} por la app"
+        detalle = f"{quedan_turnos(lugares.app)} por la app"
     else:
         detalle = f"No quedan turnos por la app. Fila desde las {jornada.hora_fila:%H:%M}"
     return Dia(

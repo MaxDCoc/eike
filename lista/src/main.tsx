@@ -14,7 +14,7 @@ const agendaId = Number(agenda)
 const lista = new Lista(agendaId, api, new Almacen())
 
 const mostrar = (otraPestana: boolean) =>
-  pagina.render(<Pantalla lista={lista} medico={medico!} consultorio={consultorio!} marca={marca!} otras={otras} prueba={prueba} otraPestana={otraPestana} />)
+  pagina.render(<Pantalla lista={lista} calendario={`/agenda/${agendaId}/calendario`} medico={medico!} consultorio={consultorio!} marca={marca!} otras={otras} prueba={prueba} otraPestana={otraPestana} />)
 const pagina = createRoot(raiz)
 
 salirConLasDemas()

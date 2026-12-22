@@ -51,6 +51,13 @@ class Servidor {
       return { foto: structuredClone(this.foto) }
     },
     responder: async () => ({ foto: structuredClone(this.foto) }),
+    cupos: async (_j, _e, app) => {
+      this.revisar('antes')
+      const todos = [...this.foto.libres_fila, ...Array(this.foto.libres_app ?? 0).fill(99)]
+      this.foto.libres_fila = todos.slice(0, todos.length - app)
+      this.foto.libres_app = app
+      return { foto: structuredClone(this.foto) }
+    },
   }
 }
 
@@ -358,4 +365,33 @@ it('usa la hora del servidor aunque el reloj del equipo esté mal', async () => 
   await lista.anotar('Ana')
   const [p] = await almacen.pendientes(1)
   expect(p!.op.hecha_en.slice(0, 10)).toBe('2027-01-12')
+})
+
+describe('ofrecer en la app', () => {
+  it('primero manda lo anotado y después cambia los cupos', async () => {
+    const lista = await abrir()
+    await lista.sincronizar()
+    servidor.falla = 'sin_red'
+    await lista.anotar('Ana')
+    await lista.sincronizar()
+    await expect(lista.ofrecer(2)).rejects.toThrow(TypeError)
+    expect(servidor.foto.libres_app).toBeUndefined()
+    servidor.falla = null
+    await lista.ofrecer(2)
+    expect(servidor.foto.turnos.map((t) => t.nombre)).toEqual(['Ana'])
+    expect(lista.estado.vista).toMatchObject({ libres_app: 2, libres_fila: [2, 4, 5] })
+  })
+
+  it('sumar sin números funciona también sin internet', async () => {
+    servidor.foto.libres_fila = []
+    servidor.foto.ultimo = 12
+    const lista = await abrir()
+    await lista.sincronizar()
+    servidor.falla = 'sin_red'
+    expect(await lista.anotar('Ana')).toBe('sin_lugar')
+    expect(await lista.anotar('Ana', true)).toMatchObject({ numero: 13 })
+    servidor.falla = null
+    await lista.sincronizar()
+    expect(servidor.foto.turnos.map((t) => t.numero)).toEqual([13])
+  })
 })

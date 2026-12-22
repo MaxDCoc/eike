@@ -17,13 +17,34 @@ export function Dialogo({ abierto, alCerrar, children }: { abierto: boolean; alC
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
-    if (abierto && !d.open) d.showModal()
+    if (abierto && !d.open) {
+      d.showModal()
+      // Si se abrió con Enter, el foco va al aviso: en el botón, un Enter de más lo confirmaría sin leer.
+      d.querySelector<HTMLElement>('[data-foco]')?.focus()
+    }
     if (!abierto && d.open) d.close()
   }, [abierto])
   return (
     <dialog ref={ref} onClose={alCerrar} onClick={(e) => e.target === e.currentTarget && alCerrar()}>
       {abierto && <div className="pila">{children}</div>}
     </dialog>
+  )
+}
+
+/** Un número que se elige con menos y más. */
+export function Pasos({ id, rotulo, valor, desde, hasta, cambiar }: {
+  id: string; rotulo: string; valor: number; desde: number; hasta: number; cambiar: (n: number) => void
+}) {
+  const poner = (n: number) => cambiar(Math.min(Math.max(n, desde), hasta))
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{rotulo}</label>
+      <div className="pasos">
+        <button type="button" aria-label={`Uno menos, ${rotulo.toLowerCase()}`} disabled={valor <= desde} onClick={() => poner(valor - 1)}>−</button>
+        <input id={id} type="number" inputMode="numeric" min={desde} max={hasta} value={valor} onChange={(e) => poner(Math.trunc(Number(e.target.value)) || 0)} />
+        <button type="button" aria-label={`Uno más, ${rotulo.toLowerCase()}`} disabled={valor >= hasta} onClick={() => poner(valor + 1)}>+</button>
+      </div>
+    </div>
   )
 }
 

@@ -5,6 +5,7 @@ import pytest
 
 from tests.ayudas import a_las, crear_agenda, crear_cuenta, texto
 from tests.test_sesion import entrar
+from turnos.servicios.cupos import ofrecer_en_la_app
 from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.turnos import anotar_en_fila, cancelar, siguiente, tomar_por_app
 from turnos.vistas.publica import COOKIE
@@ -214,3 +215,25 @@ def test_en_el_consultorio_se_puede_anotar_a_otra_persona(client, hora, pagina, 
     t = pagina(12, "16:10")
     assert "Anotar a otra persona" in t
     assert "Estoy en el consultorio" not in t
+
+
+def test_si_la_secretaria_ofrece_los_que_sobran_se_saca_para_hoy(
+    client, hora, pagina, jornada, medico, cuenta
+):
+    responder(jornada.id, medico, "atiende", a_las(12, "13:20"))
+    assert "Sacar turno para hoy" not in pagina(12, "16:20")
+    ofrecer_en_la_app(jornada.id, 2, a_las(12, "16:20"))
+    t = pagina(12, "16:21")
+    assert "Quedan 2 turnos por la app para hoy" in t
+    assert "Sacar turno para hoy" in t
+    turno = sacar(client, hora, jornada, cuenta, 12, "16:25")
+    assert turno.cupo.numero == 11
+    t = pagina(12, "16:26")
+    assert "Queda 1 turno por la app para hoy" in t
+    assert "Sacar para otra persona" in t
+
+
+def test_si_hoy_no_atiende_no_ofrece_turnos(pagina, jornada, medico):
+    ofrecer_en_la_app(jornada.id, 2, a_las(12, "13:00"))
+    responder(jornada.id, medico, "no_atiende", a_las(12, "13:20"))
+    assert "por la app para hoy" not in pagina(12, "13:21")

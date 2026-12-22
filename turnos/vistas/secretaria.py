@@ -19,7 +19,8 @@ from turnos import reloj
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Jornada, Membresia
 from turnos.servicios import lista as servicio
-from turnos.servicios.jornadas import responder
+from turnos.servicios.cupos import ofrecer_en_la_app
+from turnos.servicios.jornadas import CUPOS_MAXIMOS, responder
 from turnos.sesion import con_rol, cuentas_abiertas, leer_json
 
 MAXIMO_POR_ENVIO = 200
@@ -169,6 +170,20 @@ def respuesta(request, jornada_id):
         return _mal_formado()
     try:
         responder(jornada_id, request.cuenta, cuerpo.get("respuesta"), reloj.ahora())
+    except ErrorDeNegocio as e:
+        return JsonResponse({"codigo": e.codigo, "mensaje": e.mensaje}, status=409)
+    return _con_foto(jornada_id, _uuid(cuerpo.get("equipo")))
+
+
+@require_POST
+@con_rol("secretaria", datos=True)
+def cupos(request, jornada_id):
+    cuerpo = leer_json(request) or {}
+    app = cuerpo.get("app")
+    if type(app) is not int or not 0 <= app <= CUPOS_MAXIMOS:
+        return _mal_formado()
+    try:
+        ofrecer_en_la_app(jornada_id, app, reloj.ahora())
     except ErrorDeNegocio as e:
         return JsonResponse({"codigo": e.codigo, "mensaje": e.mensaje}, status=409)
     return _con_foto(jornada_id, _uuid(cuerpo.get("equipo")))

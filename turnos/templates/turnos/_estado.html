@@ -19,6 +19,10 @@
         {% if v.hoy.lugares or v.hoy.abierto %}
         <div class="ticket-talon pila">
           {% for l in v.hoy.lugares %}{% include "turnos/_lugar.html" %}{% endfor %}
+          {% if v.hoy.por_la_app %}
+          <p><strong>{{ v.hoy.por_la_app }}</strong></p>
+          <a class="boton ancho" id="hoy-{{ v.agenda.id }}" href="{% url 'sacar_turno' v.hoy.jornada.id %}">{% if v.hoy.tengo %}Sacar para otra persona{% else %}Sacar turno para hoy{% endif %}</a>
+          {% endif %}
           {% if v.hoy.abierto %}
           {% if not v.hoy.tengo %}<p>La fila es desde las {{ v.hoy.jornada.hora_fila|date:"H:i" }}. La secretaria anota desde las {{ v.hoy.jornada.hora_anotan|date:"H:i" }}.</p>{% endif %}
           <a class="boton ancho claro" id="aca-{{ v.agenda.id }}" href="{% url 'mostrador' v.hoy.jornada.id %}">{% if v.hoy.tengo %}Anotar a otra persona{% else %}Estoy en el consultorio{% endif %}</a>

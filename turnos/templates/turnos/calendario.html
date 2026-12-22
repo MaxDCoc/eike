@@ -30,7 +30,7 @@
     <section class="hoja pila" id="detalle">
       <h2>{{ detalle.dia }}</h2>
       {% if detalle.jornada.no_atiende_en %}<p>Se avisó que no atiende.</p>
-      {% else %}<p>Empieza a las {{ detalle.jornada.hora_inicio|date:"H:i" }}. {% if detalle.reparto.dados == 0 %}Todavía nadie tiene turno.{% else %}Ya tienen turno {{ detalle.reparto.dados }}: {{ detalle.reparto.dados_app }} por la app y {{ detalle.reparto.dados_fila }} en la fila.{% endif %}</p>{% endif %}
+      {% else %}<p>Empieza a las {{ detalle.jornada.hora_inicio|date:"H:i" }}. {% if detalle.reparto.dados == 0 %}Todavía nadie tiene turno.{% else %}Turnos dados: {{ detalle.reparto.dados_app }} por la app y {{ detalle.reparto.dados_fila }} en la fila.{% endif %}</p>{% endif %}
       {% if error_cupos %}<p class="aviso error" role="alert">{{ error_cupos }}</p>{% endif %}
       {% if detalle.se_cambia %}
       <div class="cupos pila" data-cupos>
@@ -39,12 +39,12 @@
           {% include "turnos/_pasos.html" with id="app" name="app" rotulo="De esos, por la app" min=detalle.reparto.dados_app max=detalle.maximo value=detalle.app que="app" form="cupos" %}
         </div>
         <p class="reparto" data-reparto aria-live="polite"></p>
-        <p class="suave">{% if detalle.es_hoy %}Los que pases a la app son los últimos números: nadie de la fila pierde su lugar. Se pueden sacar hasta que los traigas de vuelta.{% elif detalle.la_app_cerro %}La app ya cerró para este día. Si le das números, vuelve a abrir.{% else %}A quien ya tiene turno no se le cambia el número. Lo que nadie saque por la app pasa solo a la fila la noche anterior.{% endif %}</p>
+        <p class="suave">{% if detalle.es_hoy %}Los que pases a la app son los últimos números: nadie de la fila pierde su lugar. Se pueden sacar hasta que los traigas de vuelta o entre la última persona anotada.{% elif detalle.la_app_cerro %}La app ya cerró para este día. Si le das números, vuelve a abrir.{% else %}A quien ya tiene turno no se le cambia el número. Lo que nadie saque por la app pasa solo a la fila la noche anterior.{% endif %}</p>
         <button class="boton ancho" form="cupos" data-guardar>Guardar cupos</button>
       </div>
       {% endif %}
       {% if detalle.se_borra %}<button class="boton claro" form="borrar">Borrar este día</button>
-      {% elif detalle.se_avisa %}<button class="boton rojo" form="no-atiende" name="respuesta" value="no_atiende">El médico no atiende{% if detalle.es_hoy %} hoy{% else %} ese día{% endif %}</button>{% endif %}
+      {% elif detalle.se_avisa %}<button class="boton claro peligro" form="no-atiende" name="respuesta" value="no_atiende">No atiende{% if detalle.es_hoy %} hoy{% else %} ese día{% endif %}</button>{% endif %}
     </section>
     {% endif %}
     <section class="hoja pila" data-cupos>

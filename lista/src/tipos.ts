@@ -39,6 +39,10 @@ export interface Foto extends Omit<SinJornada, 'jornada_id'> {
   codigo_mostrador: string
   turnos: TurnoFoto[]
   libres_fila: number[]
+  /** El número más alto del día. Una lista guardada por una versión anterior no lo trae. */
+  ultimo?: number
+  /** Cuántos de los que quedan se están ofreciendo en la app. */
+  libres_app?: number
 }
 
 export type Operacion =

@@ -158,6 +158,41 @@ def test_la_lista_cuando_algo_anda_mal(
     revisar(otra, ancho)
 
 
+@pytest.mark.parametrize("ancho", [320, 1280])
+def test_cambiar_cupos_y_sumar(page, base, entrar, agenda, jornada, secretaria, tarde, ancho):
+    page.set_viewport_size({"width": ancho, "height": 760})
+    responder(jornada.id, secretaria, "atiende", a_las(12, "13:30"))
+    entrar(secretaria)
+    page.goto(f"{base}/agenda/{agenda.id}/calendario?dia=2027-01-12")
+    page.get_by_role("spinbutton", name="De esos, por la app").first.fill("40")
+    page.get_by_role("button", name="Guardar cupos").click()
+    expect(page.get_by_role("alert")).to_be_visible()
+    revisar(page, ancho)
+
+    for n in range(10):
+        anotar_en_fila(jornada.id, f"Vecina {n}", uuid4(), a_las(12, "16:05"))
+    page.goto(f"{base}/agenda/{agenda.id}/lista")
+    page.get_by_role("button", name="Pasar a la app").click()
+    page.get_by_role("button", name=re.compile("Uno más")).click()
+    revisar(page, ancho)
+    page.get_by_role("button", name="Guardar").click()
+    expect(page.get_by_text("Quedan 2 en la app y ninguno para la fila")).to_be_visible()
+    revisar(page, ancho)
+    page.get_by_role("button", name="Cambiar", exact=True).click()
+    revisar(page, ancho)
+    page.get_by_role("button", name="Cancelar", exact=True).click()
+    page.get_by_label("Nombre", exact=True).fill("María de los Ángeles Fernández de Sotomayor")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("button", name="Darle uno de la app")).to_be_visible()
+    revisar(page, ancho)
+
+    page.goto(f"{base}/c/{agenda.consultorio.slug}")
+    page.get_by_role("link", name="Sacar turno para hoy").wait_for()
+    revisar(page, ancho)
+    page.get_by_role("link", name="Sacar turno para hoy").click()
+    revisar(page, ancho)
+
+
 def test_la_pagina_publica_pesa_menos_de_100_kb(abrir, page, base):
     pesos = {}
 

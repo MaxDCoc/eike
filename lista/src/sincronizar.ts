@@ -128,10 +128,10 @@ export class Lista {
 
   // --- Lo que hace la secretaria ---
 
-  async anotar(nombre: string): Promise<{ numero: number; nombre: string } | 'sin_nombre' | 'sin_lugar'> {
+  async anotar(nombre: string, sumar = false): Promise<{ numero: number; nombre: string } | 'sin_nombre' | 'sin_lugar'> {
     this.soltarSiEsDeAyer()
     if (!this.estado.vista) return 'sin_lugar'
-    const op = cola.anotar(this.estado.vista, nombre, this.sello())
+    const op = cola.anotar(this.estado.vista, nombre, this.sello(), sumar)
     if (typeof op === 'string') return op
     await this.registrar(op)
     return op
@@ -181,6 +181,13 @@ export class Lista {
 
   async responder(respuesta: 'atiende' | 'no_atiende' | 'no_se'): Promise<void> {
     if (this.base) await this.recibir((await this.api.responder(this.base.jornada_id, this.equipo, respuesta)).foto)
+  }
+
+  /** Cuántos de los números que quedan se ofrecen en la app. Antes manda lo anotado: así se cuenta bien cuántos quedan. */
+  async ofrecer(cuantos: number): Promise<void> {
+    if (this.enCurso || this.pendientes.length) await this.sincronizar()
+    if (this.pendientes.length) throw new TypeError('Falta enviar lo anotado')
+    if (this.base) await this.recibir((await this.api.cupos(this.base.jornada_id, this.equipo, cuantos)).foto)
   }
 
   verDia = (fecha: string) => this.api.foto(this.agendaId, this.equipo, fecha)

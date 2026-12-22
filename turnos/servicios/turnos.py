@@ -50,10 +50,16 @@ def libres_fila(jornada: Jornada, ahora: datetime) -> QuerySet[Cupo]:
     return cupos if ahora >= jornada.cierra_app else cupos.filter(canal=Cupo.Canal.FILA)
 
 
+def entro_la_ultima(jornada: Jornada) -> bool:
+    """Ya no espera nadie: el médico está por irse y no conviene que alguien salga de su casa."""
+    n = jornada.numero_actual
+    return n > 0 and not activos(jornada.id).filter(cupo__numero__gt=n).exists()
+
+
 def disponibles(jornada: Jornada, ahora: datetime) -> Disponibles:
     if jornada.no_atiende_en:
         return Disponibles(0, 0)
-    app_abierta = jornada.abre_app <= ahora < jornada.cierra_app
+    app_abierta = jornada.abre_app <= ahora < jornada.cierra_app and not entro_la_ultima(jornada)
     return Disponibles(
         fila=libres_fila(jornada, ahora).count(),
         app=libres(jornada).filter(canal=Cupo.Canal.APP).count() if app_abierta else 0,
@@ -116,6 +122,10 @@ def tomar_por_app(jornada_id: int, cuenta: Cuenta, clave_envio: UUID, ahora: dat
             raise ErrorDeNegocio(
                 "app_cerrada", "La app ya cerró para ese día. Quedan los números de la fila."
             )
+        if entro_la_ultima(jornada):
+            raise ErrorDeNegocio(
+                "por_terminar", "La app ya no da turnos para hoy: la atención está por terminar."
+            )
         cupo = libres(jornada).filter(canal=Cupo.Canal.APP).first()
         if cupo is None:
             raise ErrorDeNegocio(
@@ -144,7 +154,7 @@ def anotar_en_mostrador(
             )
         cupo = libres_fila(jornada, ahora).first()
         if cupo is None:
-            raise ErrorDeNegocio("sin_lugar", "No quedan números para hoy.")
+            raise ErrorDeNegocio("sin_lugar", "No quedan números para hoy. Hablá con la secretaria.")
         jornada.codigo_mostrador = codigo_nuevo(jornada.codigo_mostrador)
         jornada.save(update_fields=["codigo_mostrador"])
         return _dar(jornada, cupo, Turno.Origen.MOSTRADOR, cuenta.nombre, clave_envio, ahora, cuenta)

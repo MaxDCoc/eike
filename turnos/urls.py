@@ -33,6 +33,7 @@ urlpatterns = [
     path("agenda/<int:agenda_id>/lista/foto", secretaria.foto, name="lista_foto"),
     path("jornada/<int:jornada_id>/lista/tomar", secretaria.tomar, name="lista_tomar"),
     path("jornada/<int:jornada_id>/lista/aplicar", secretaria.aplicar, name="lista_aplicar"),
+    path("jornada/<int:jornada_id>/lista/cupos", secretaria.cupos, name="lista_cupos"),
     path("jornada/<int:jornada_id>/respuesta", secretaria.respuesta, name="respuesta"),
 ]
 

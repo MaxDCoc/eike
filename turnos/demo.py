@@ -90,6 +90,15 @@ def pasos() -> list[dict]:
             "Entrar como Elena",
         ),
         paso(
+            "Sobran números y van a la app",
+            "Tocá Pasar a la app, elegí cuántos y guardá: en la página del consultorio aparece Sacar turno para hoy. Con Cambiar los traés de vuelta.",
+            dia,
+            time(16, 40),
+            "secretaria",
+            lista,
+            "Entrar como secretaria",
+        ),
+        paso(
             "Empieza la atención",
             "Tocá Siguiente con cada persona que entra.",
             dia,

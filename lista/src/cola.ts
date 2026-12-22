@@ -46,10 +46,15 @@ export function aplicarLocal(foto: Foto, operaciones: readonly Operacion[]): Fot
 export const proximoLibre = (foto: Foto): number | undefined =>
   foto.libres_fila.find((n) => n > foto.numero_actual)
 
-export function anotar(foto: Foto, nombre: string, sello: Sello): Anotar | 'sin_nombre' | 'sin_lugar' {
+/** El que le toca a quien se suma cuando ya no quedan: uno más, al final. */
+export const numeroAlFinal = (foto: Foto): number =>
+  Math.max(foto.ultimo ?? 0, foto.numero_actual, ...foto.libres_fila, ...foto.turnos.map((t) => t.numero)) + 1
+
+/** Con `sumar`, si no quedan números agrega uno. Solo después de que la secretaria lo confirme. */
+export function anotar(foto: Foto, nombre: string, sello: Sello, sumar = false): Anotar | 'sin_nombre' | 'sin_lugar' {
   const limpio = nombre.trim().replace(/\s+/g, ' ').slice(0, 80)
   if (!limpio) return 'sin_nombre'
-  const numero = proximoLibre(foto)
+  const numero = proximoLibre(foto) ?? (sumar ? numeroAlFinal(foto) : undefined)
   if (numero === undefined) return 'sin_lugar'
   return { ...sello, tipo: 'anotar', numero, nombre: limpio }
 }

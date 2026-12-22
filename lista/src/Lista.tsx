@@ -1,12 +1,13 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { proximoLibre, quienSigue } from './cola'
-import { conMovimiento, cuantos, decirDia, Dialogo, mayuscula, Numero } from './partes'
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { numeroAlFinal, proximoLibre, quienSigue } from './cola'
+import { conMovimiento, cuantos, decirDia, Dialogo, mayuscula, Numero, Pasos } from './partes'
 import type { Estado, Lista as Modelo } from './sincronizar'
 import type { Aviso, Foto, TurnoFoto } from './tipos'
 import { avisarQueSale } from './salida'
 
 interface Props {
   lista: Modelo
+  calendario: string
   medico: string
   consultorio: string
   marca: string
@@ -18,7 +19,7 @@ interface Props {
 const NO_ATIENDE_SIN_INTERNET =
   'Para avisar que no atiende hace falta internet. Usá el link de WhatsApp desde un celular con datos.'
 
-export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otraPestana }: Props) {
+export function Pantalla({ lista, calendario, medico, consultorio, marca, otras, prueba, otraPestana }: Props) {
   const e = useSyncExternalStore(lista.suscribir, lista.leer)
   // Vive acá arriba para que no se pierda lo escrito si aparece una pregunta en el medio.
   const [nombre, setNombre] = useState('')
@@ -53,7 +54,7 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
   if (otraPestana) {
     cuerpo = <Mensaje titulo="La lista está abierta en otra pestaña.">Cerrá la otra y esta sigue sola.</Mensaje>
   } else if (dia) {
-    cuerpo = <OtroDia lista={lista} fecha={dia} />
+    cuerpo = <OtroDia lista={lista} fecha={dia} calendario={calendario} />
   } else if (f && !f.habilitada && !sinRed) {
     cuerpo = <Pregunta medico={medico} escribiendo={nombre} responder={responder} error={error} pedirNo={() => setDialogo('no_atiende')} />
   } else if (f?.estado === 'no_atiende') {
@@ -73,8 +74,8 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
     )
   } else if (e.sinJornada) {
     cuerpo = (
-      <Mensaje titulo="Hoy no es día de atención">
-        {e.sinJornada.dias.length ? 'Arriba podés ver los próximos días.' : 'El médico todavía no marcó otros días.'}
+      <Mensaje titulo="Hoy no es día de atención" accion={<a className="boton" href={calendario}>Marcar días</a>}>
+        {e.sinJornada.dias.length ? 'Arriba podés ver los próximos días.' : 'Todavía no hay otros días marcados.'}
       </Mensaje>
     )
   } else if (e.conexion === 'sesion_vencida') {
@@ -97,6 +98,7 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
           <Menu titulo="Opciones">
             <p className="cabecera-menu">{medico}</p>
             {otras.map((o) => <a key={o.id} href={`/agenda/${o.id}/lista`}>Cambiar a {o.medico}</a>)}
+            <a href={calendario}>Días y cupos</a>
             <a href={consultorio}>Página del consultorio</a>
             {abierta && (
               <button type="button" onClick={() => setDialogo('no_atiende')}>El doctor no atiende hoy</button>
@@ -109,7 +111,10 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
 
       <div className="centro">
         <div className="titulo-lista">
-          <h1>{medico}</h1>
+          <div className="de-quien">
+            <h1>{medico}</h1>
+            {!sinRed && <a className="boton chico claro" href={calendario}>Días y cupos</a>}
+          </div>
           {otrosDias.length > 0 && !otraPestana && (
             <nav className="pestanas" aria-label="Días">
               <button type="button" className="pestana" aria-pressed={!dia} onClick={() => setDia(null)}>Hoy</button>
@@ -173,11 +178,12 @@ function Menu({ titulo, children }: { titulo: string; children: ReactNode }) {
   )
 }
 
-function Mensaje({ titulo, children }: { titulo: string; children: ReactNode }) {
+function Mensaje({ titulo, accion, children }: { titulo: string; accion?: ReactNode; children: ReactNode }) {
   return (
     <div className="hoja mensaje">
       <h2>{titulo}</h2>
       <p>{children}</p>
+      {accion}
     </div>
   )
 }
@@ -285,8 +291,9 @@ function Hoy({ lista, e, f, nombre, setNombre }: {
   lista: Modelo; e: Estado; f: Foto; nombre: string; setNombre: (n: string) => void
 }) {
   const [ultimo, setUltimo] = useState<{ numero: number; nombre: string; vez: number } | null>(null)
-  const [error, setError] = useState('')
   const [aCancelar, setACancelar] = useState<TurnoFoto | null>(null)
+  const [aSumar, setASumar] = useState<string | null>(null)
+  const [cupos, setCupos] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
   const montada = useRef(false)
   useEffect(() => {
@@ -297,23 +304,23 @@ function Hoy({ lista, e, f, nombre, setNombre }: {
   const teclado = matchMedia('(pointer: fine)').matches
   const puede = f.lleva !== 'otro'
   const libre = proximoLibre(f)
+  const paraLaFila = f.libres_fila.filter((n) => n > f.numero_actual).length
+  const enLaApp = f.libres_app ?? 0
   const esperan = f.turnos.filter((t) => t.estado === 'espera')
   const pasaron = f.turnos.filter((t) => t.estado === 'paso')
   const recien = ultimo && f.turnos.find((t) => t.nombre === ultimo.nombre && t.numero === ultimo.numero)
 
-  const anotar = async (ev: FormEvent) => {
-    ev.preventDefault()
-    const escrito = campo.current!.value
+  const anotar = async (escrito: string, sumar = false) => {
     // Se vacía antes de guardar: el segundo Enter ya no encuentra nada para anotar.
     setNombre('')
     campo.current!.value = ''
-    const r = await lista.anotar(escrito)
+    setASumar(null)
+    const r = await lista.anotar(escrito, sumar)
     if (r === 'sin_nombre') return
     if (r === 'sin_lugar') {
       setNombre(escrito)
-      return setError('No quedan números para hoy.')
+      return setASumar(escrito.trim())
     }
-    setError('')
     setUltimo((u) => ({ numero: r.numero, nombre: r.nombre, vez: (u?.vez ?? 0) + 1 }))
   }
 
@@ -321,18 +328,19 @@ function Hoy({ lista, e, f, nombre, setNombre }: {
     <div className="mesa">
       <Mando lista={lista} f={f} puede={puede} alMover={() => matchMedia('(pointer: fine)').matches && campo.current?.focus()} />
       <div className="cuaderno">
-        <form className="anotar" onSubmit={(ev) => void anotar(ev)} autoComplete="off">
+        <form className="anotar" onSubmit={(ev) => { ev.preventDefault(); void anotar(campo.current!.value) }} autoComplete="off">
           <label htmlFor="nombre">Nombre</label>
           <div className="renglon">
             <input
-              id="nombre" ref={campo} value={nombre} onChange={(ev) => setNombre(ev.target.value)} disabled={!puede || libre === undefined}
+              id="nombre" ref={campo} value={nombre} onChange={(ev) => setNombre(ev.target.value)} disabled={!puede}
               maxLength={80} autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done"
               placeholder={libre === undefined ? 'No quedan números' : teclado ? 'Escribí y apretá Enter' : 'Nombre y apellido'}
             />
-            {libre !== undefined && <span className="le-toca" aria-label={`Le toca el ${libre}`}><small>Le toca</small><b>{libre}</b></span>}
-            <button className="boton" disabled={!puede || libre === undefined}>Anotar</button>
+            {libre !== undefined
+              ? <span className="le-toca" aria-label={`Le toca el ${libre}`}><small>Le toca</small><b>{libre}</b></span>
+              : <span className="le-toca al-final" aria-label={`Al final, con el ${numeroAlFinal(f)}`}><small>Al final</small><b>{numeroAlFinal(f)}</b></span>}
+            <button className="boton" disabled={!puede}>{libre === undefined ? 'Sumar' : 'Anotar'}</button>
           </div>
-          {error && <p className="aviso error" role="alert">{error}</p>}
         </form>
 
         <div className="recien" aria-live="polite">
@@ -345,7 +353,15 @@ function Hoy({ lista, e, f, nombre, setNombre }: {
         </div>
 
         <section>
-          <h2>{esperan.length ? `${esperan.length === 1 ? 'Espera' : 'Esperan'} ${esperan.length}` : 'Nadie espera'}</h2>
+          <div className="cuantos">
+            <h2>{esperan.length ? `${esperan.length === 1 ? 'Espera' : 'Esperan'} ${esperan.length}` : 'Nadie espera'}</h2>
+            <p className="quedan">
+              <span>{enLaApp > 0 && f.numero_actual > 0 && !quienSigue(f) ? 'Entró la última persona: la app ya no da turnos.' : decirCuantosQuedan(paraLaFila, enLaApp)}</span>
+              {puede && e.conexion === 'bien' && paraLaFila + enLaApp > 0 && (
+                <button type="button" className="enlace-boton" onClick={() => setCupos(true)}>{enLaApp ? 'Cambiar' : 'Pasar a la app'}</button>
+              )}
+            </p>
+          </div>
           {f.turnos.length === 0 && <p className="suave">Escribí el primer nombre y apretá Enter. El número sale solo.</p>}
           <ol className="personas" data-lista="esperan">
             {esperan.map((t) => <Fila key={t.clave} t={t} animar={montada.current} cancelar={puede ? setACancelar : undefined} />)}
@@ -368,6 +384,14 @@ function Hoy({ lista, e, f, nombre, setNombre }: {
         )}
       </div>
 
+      <Dialogo abierto={aSumar !== null} alCerrar={() => setASumar(null)}>
+        {aSumar !== null && (
+          <Sumar lista={lista} f={f} nombre={aSumar} enLaApp={e.conexion === 'bien' ? enLaApp : 0} anotar={(sumar) => void anotar(aSumar, sumar)} cerrar={() => setASumar(null)} />
+        )}
+      </Dialogo>
+      <Dialogo abierto={cupos} alCerrar={() => setCupos(false)}>
+        <Cupos lista={lista} paraLaFila={paraLaFila} enLaApp={enLaApp} cerrar={() => setCupos(false)} />
+      </Dialogo>
       <Dialogo abierto={aCancelar !== null} alCerrar={() => setACancelar(null)}>
         {aCancelar && (
           <>
@@ -381,6 +405,71 @@ function Hoy({ lista, e, f, nombre, setNombre }: {
         )}
       </Dialogo>
     </div>
+  )
+}
+
+function decirCuantosQuedan(fila: number, app: number): string {
+  if (fila + app === 0) return 'No quedan números. Si anotás a alguien más, va al final.'
+  if (fila === 0) return `${app === 1 ? 'Queda' : 'Quedan'} ${app} en la app y ninguno para la fila`
+  const quedan = `${fila === 1 ? 'Queda' : 'Quedan'} ${app ? fila : cuantos(fila, 'número', 'números')}`
+  return app ? `${quedan} para la fila y ${app} en la app` : quedan
+}
+
+const POR_QUE_NO = (x: unknown) =>
+  x instanceof TypeError ? 'Para cambiar los cupos hace falta internet.' : (x as Error).message
+
+/** Ya no quedan números: dice qué va a pasar y espera el sí. */
+function Sumar({ lista, f, nombre, enLaApp, anotar, cerrar }: {
+  lista: Modelo; f: Foto; nombre: string; enLaApp: number; anotar: (sumar: boolean) => void; cerrar: () => void
+}) {
+  const [error, setError] = useState('')
+  const [trayendo, setTrayendo] = useState(false)
+  const alFinal = numeroAlFinal(f)
+  const traerUno = () => {
+    setTrayendo(true)
+    lista.ofrecer(enLaApp - 1).then(() => anotar(false), (x) => { setError(POR_QUE_NO(x)); setTrayendo(false) })
+  }
+  return (
+    <>
+      <h2 data-foco tabIndex={-1}>{enLaApp ? 'No quedan números para la fila' : 'No quedan números para hoy'}</h2>
+      <p>
+        Si sumás a <strong>{nombre}</strong>, va al final con el <strong>{alFinal}</strong> y el médico atiende a una persona más.
+      </p>
+      {enLaApp > 0 && <p>También podés darle {enLaApp === 1 ? 'el que está' : `uno de los ${enLaApp} que están`} en la app sin sacar.</p>}
+      {error && <p className="aviso error" role="alert">{error}</p>}
+      <div className="acciones">
+        {enLaApp > 0 && <button type="button" className="boton" aria-busy={trayendo} onClick={traerUno}>Darle uno de la app</button>}
+        <button type="button" className={enLaApp ? 'boton claro' : 'boton'} onClick={() => anotar(true)}>Sí, sumar con el {alFinal}</button>
+        <button type="button" className="boton claro" onClick={cerrar}>No sumar</button>
+      </div>
+    </>
+  )
+}
+
+function Cupos({ lista, paraLaFila, enLaApp, cerrar }: { lista: Modelo; paraLaFila: number; enLaApp: number; cerrar: () => void }) {
+  const quedan = paraLaFila + enLaApp
+  const [elegidos, setElegidos] = useState(enLaApp || Math.ceil(quedan / 2))
+  const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState<number | null>(null)
+  // Mientras elige pueden sacar alguno: nunca se ofrecen más de los que quedan.
+  const n = Math.min(elegidos, quedan)
+  const guardar = (cuantos: number) => {
+    setGuardando(cuantos)
+    lista.ofrecer(cuantos).then(cerrar, (x) => { setError(POR_QUE_NO(x)); setGuardando(null) })
+  }
+  return (
+    <>
+      <h2>{enLaApp ? 'Números en la app' : 'Pasar números a la app'}</h2>
+      <p>Cualquiera los puede sacar desde su casa, para hoy. Son los últimos: nadie de la fila pierde su lugar.</p>
+      <Pasos id="en-la-app" rotulo={`Cuántos, de los ${quedan} que quedan`} valor={n} desde={0} hasta={quedan} cambiar={setElegidos} />
+      <p className="reparto" aria-live="polite">{quedan - n} para la fila y {n} en la app</p>
+      {error && <p className="aviso error" role="alert">{error}</p>}
+      <div className="acciones">
+        <button type="button" className="boton" disabled={n === enLaApp} aria-busy={guardando !== null && guardando > 0} onClick={() => guardar(n)}>Guardar</button>
+        {enLaApp > 0 && <button type="button" className="boton claro" aria-busy={guardando === 0} onClick={() => guardar(0)}>Traer todos a la fila</button>}
+        <button type="button" className="boton claro" onClick={cerrar}>Cancelar</button>
+      </div>
+    </>
   )
 }
 
@@ -430,7 +519,7 @@ function Fila({ t, animar, cancelar }: { t: TurnoFoto; animar: boolean; cancelar
   )
 }
 
-function OtroDia({ lista, fecha }: { lista: Modelo; fecha: string }) {
+function OtroDia({ lista, fecha, calendario }: { lista: Modelo; fecha: string; calendario: string }) {
   const [f, setF] = useState<Foto | null | 'error'>(null)
   useEffect(() => {
     let sigue = true
@@ -444,6 +533,7 @@ function OtroDia({ lista, fecha }: { lista: Modelo; fecha: string }) {
     <section className="pila otro-dia">
       <h2>{f.turnos.length ? `${cuantos(f.turnos.length, 'turno', 'turnos')} para el ${decirDia(fecha)}` : `Nadie sacó turno para el ${decirDia(fecha)}`}</h2>
       <p className="suave">Atiende desde las {f.hora_inicio}. Ese día vas a poder anotar acá.</p>
+      <p><a className="boton chico claro" href={`${calendario}?mes=${fecha.slice(0, 7)}&dia=${fecha}#detalle`}>Cambiar los cupos de este día</a></p>
       <ol className="personas">{f.turnos.map((t) => <Fila key={t.clave} t={t} animar={false} />)}</ol>
     </section>
   )

@@ -4,6 +4,7 @@
 main:has(> #lista) { padding-bottom: 0; }
 .titulo-lista { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 2rem; padding-block: 1.3rem 1rem; }
 .titulo-lista h1 { font-size: 1.5rem; }
+.de-quien { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; }
 .cargando { display: grid; place-items: center; min-height: 40vh; }
 .cargando .fila-puntos i { animation: latir 1s ease-in-out infinite; }
 .cargando .fila-puntos i:nth-child(2) { animation-delay: 0.15s; }
@@ -46,6 +47,12 @@ main:has(> #lista) { padding-bottom: 0; }
 .le-toca small { font-size: 0.72rem; color: var(--tinta-suave); }
 .le-toca b { font-size: 1.5rem; color: var(--violeta); font-variant-numeric: tabular-nums; }
 .renglon .boton { width: 7rem; padding-inline: 0; }
+
+.le-toca.al-final { background: var(--lima); }
+.le-toca.al-final small, .le-toca.al-final b { color: var(--tinta); }
+
+.cuantos { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1.5rem; }
+.quedan { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; color: var(--tinta-suave); }
 
 /* El papelito recién salido */
 .recien { margin-top: -0.7rem; overflow: hidden; }
@@ -104,6 +111,9 @@ main:has(> #lista) { padding-bottom: 0; }
 ::view-transition { pointer-events: none; }
 
 @media (max-width: 30rem) {
+  .titulo-lista h1 { font-size: 1.3rem; }
+  .de-quien { gap: 0.5rem 0.7rem; }
+  .de-quien .boton { padding-inline: 0.8rem; }
   .renglon { grid-template-columns: 1fr; }
   .le-toca { right: 0.5rem; bottom: auto; height: 3.1rem; }
   .renglon .boton { width: 100%; }

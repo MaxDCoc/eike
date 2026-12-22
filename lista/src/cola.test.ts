@@ -51,6 +51,20 @@ describe('anotar', () => {
   it('avisa cuando no queda lugar', () => {
     expect(anotar(foto({ libres_fila: [] }), 'Ana', sello())).toBe('sin_lugar')
   })
+  it('sin lugares, solo si ella lo confirma suma a alguien al final', () => {
+    const llena = foto({ libres_fila: [], ultimo: 12 })
+    const ana = anotar(llena, 'Ana', sello(), true)
+    expect(ana).toMatchObject({ numero: 13 })
+    const conAna = aplicarLocal(llena, [ana as Operacion])
+    expect(anotar(conAna, 'Beto', sello())).toBe('sin_lugar')
+    expect(anotar(conAna, 'Beto', sello(), true)).toMatchObject({ numero: 14 })
+  })
+  it('una lista guardada por la versión anterior no trae el último número', () => {
+    expect(anotar(foto({ libres_fila: [] }), 'Ana', sello(), true)).toMatchObject({ numero: 7 })
+  })
+  it('si hay lugar, confirmar no cambia nada', () => {
+    expect(anotar(foto({ ultimo: 12 }), 'Ana', sello(), true)).toMatchObject({ numero: 4 })
+  })
 })
 
 describe('siguiente y volver', () => {

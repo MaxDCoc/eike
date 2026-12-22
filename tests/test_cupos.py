@@ -6,7 +6,7 @@ import pytest
 
 from tests.ayudas import a_las, crear_cuenta
 from turnos.errores import ErrorDeNegocio
-from turnos.servicios.cupos import cambiar_cupos, reparto
+from turnos.servicios.cupos import cambiar_cupos, ofrecer_en_la_app, reparto
 from turnos.servicios.jornadas import responder
 from turnos.servicios.turnos import (
     anotar_en_fila,
@@ -181,3 +181,36 @@ def test_un_dia_que_no_atiende_o_que_ya_paso_no_se_cambia(jornada, medico):
     assert "ya pasó" in rechaza(jornada, 12, 2, a_las(13, "09:00"))
     responder(jornada.id, medico, "no_atiende", ANTES)
     assert "no atiende" in rechaza(jornada, 12, 2)
+
+
+# --- Desde la lista: cuántos de los que quedan se ofrecen en la app ---
+
+
+def test_ofrecer_se_cuenta_sobre_los_que_quedan(jornada):
+    por_app(jornada)
+    en_fila(jornada, 2)
+    ofrecer_en_la_app(jornada.id, 4, HOY)
+    jornada.refresh_from_db()
+    assert disponibles(jornada, HOY) == (5, 4)
+    por_app(jornada, 2, HOY)
+    ofrecer_en_la_app(jornada.id, 0, HOY)
+    jornada.refresh_from_db()
+    assert disponibles(jornada, HOY) == (8, 0)
+    assert reparto(jornada, HOY).total == 12
+
+
+def test_cuando_entra_la_ultima_persona_la_app_deja_de_dar_turnos(jornada):
+    """Si la secretaria se olvida de traerlos, nadie sale de su casa cuando el médico se está yendo."""
+    en_fila(jornada, 2)
+    ofrecer_en_la_app(jornada.id, 5, HOY)
+    jornada.refresh_from_db()
+    mover(jornada, 1, HOY)
+    assert disponibles(jornada, HOY).app == 5
+    mover(jornada, 2, HOY)
+    assert disponibles(jornada, HOY).app == 0
+    with pytest.raises(ErrorDeNegocio) as e:
+        por_app(jornada, 1, HOY)
+    assert "está por terminar" in e.value.mensaje
+    # Si anota a alguien más, la atención sigue y la app también.
+    en_fila(jornada, 1)
+    assert disponibles(jornada, HOY).app == 5

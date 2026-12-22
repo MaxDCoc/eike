@@ -90,7 +90,7 @@ def test_el_dia_de_hoy_ofrece_no_atiende_aunque_nadie_tenga_turno(client, hora, 
     r = client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"})
     t = texto(r)
     assert "Borrar este día" not in t
-    assert "El médico no atiende" in t
+    assert "No atiende hoy" in t
     r = client.post(f"/jornada/{jornada.id}/borrar", follow=True)
     assert "marcá que no atiende" in texto(r)
     assert agenda.jornada_set.exists()

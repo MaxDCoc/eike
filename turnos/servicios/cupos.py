@@ -147,3 +147,10 @@ def _abrir_o_cerrar_la_app(jornada: Jornada, cuantos: int, ahora: datetime) -> N
     else:
         return
     jornada.save(update_fields=["cierra_app"])
+
+
+def ofrecer_en_la_app(jornada_id: int, cuantos: int, ahora: datetime) -> Reparto:
+    """De los números que quedan, `cuantos` se ofrecen en la app y los demás son de la fila."""
+    with transaction.atomic():
+        r = reparto(bloquear(jornada_id), ahora)
+        return cambiar_cupos(jornada_id, r.total, r.dados_app + cuantos, ahora)

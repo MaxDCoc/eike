@@ -5,7 +5,8 @@ import pytest
 from tests.ayudas import a_las, crear_cuenta, texto
 from tests.test_sesion import entrar
 from tests.test_vistas_publica import sacar
-from turnos.models import Turno
+from turnos.models import Jornada, Turno
+from turnos.servicios.cupos import ofrecer_en_la_app
 from turnos.servicios.jornadas import responder
 from turnos.servicios.turnos import anotar_en_fila, cancelar, siguiente, tomar_por_app
 from turnos.vistas.publica import COOKIE
@@ -262,3 +263,26 @@ def test_solo_quien_es_secretaria_revisa_la_lista_al_salir(client, cuenta, secre
     assert "data-salir-de-la-lista" not in client.get("/mis-turnos").content.decode()
     entrar(client, secretaria)
     assert "data-salir-de-la-lista" in client.get("/mis-turnos").content.decode()
+
+
+def test_sacar_para_hoy_avisa_por_cual_van(client, hora, jornada, cuenta):
+    hora.poner(12, "17:30")
+    entrar(client, cuenta)
+    ofrecer_en_la_app(jornada.id, 3, hora.valor)
+    ruta = f"/jornada/{jornada.id}/turno"
+    assert "Es para hoy: salí con tiempo." in texto(client.get(ruta))
+    for nombre in ("Ana", "Beto"):
+        anotar_en_fila(jornada.id, nombre, uuid4(), hora.valor)
+    siguiente(jornada.id, hora.valor)
+    assert "Ya van por el 1" in texto(client.get(ruta))
+
+
+def test_sin_numeros_el_codigo_manda_a_hablar_con_la_secretaria(client, hora, jornada, cuenta):
+    hora.poner(12, "16:30")
+    entrar(client, cuenta)
+    for n in range(12):
+        anotar_en_fila(jornada.id, f"V{n}", uuid4(), hora.valor)
+    Jornada.objects.filter(pk=jornada.pk).update(lista_vista_en=hora.valor)
+    datos = {"cuenta_id": cuenta.id, "clave_envio": uuid4(), "codigo": jornada.codigo_mostrador}
+    t = texto(client.post(f"/jornada/{jornada.id}/mostrador", datos))
+    assert "No quedan números para hoy. Hablá con la secretaria." in t
