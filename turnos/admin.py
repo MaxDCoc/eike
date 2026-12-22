@@ -58,6 +58,7 @@ class AgendaAdmin(admin.ModelAdmin):
         ("Horarios de siempre", {"fields": ["hora_fila", "hora_anotan", "hora_inicio"]}),
         ("Números", {"fields": ["cupos_total", "cupos_app", "minimo_fila"]}),
         ("La app", {"fields": ["apertura_app_dias", "cierre_app_hora"]}),
+        ("Quién confirma", {"fields": ["medico_confirma"]}),
     ]
 
     def has_delete_permission(self, request, obj=None):

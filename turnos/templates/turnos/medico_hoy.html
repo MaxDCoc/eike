@@ -17,10 +17,12 @@
             {% url 'atiendo' p.jornada.id as accion %}
             <div class="pila pregunta-medico">{% include "turnos/_pregunta.html" %}</div>
           {% empty %}
-            {% if proximas %}
-            <h2>Hoy no atendés</h2><p>Tu próximo día es el {{ proximas.0.dia }}. Te vamos a preguntar la noche anterior.</p>
+            {% if del_dia %}
+            <h2>Hoy atendés desde las {{ del_dia.hora_inicio|date:"H:i" }}</h2><p>De los días, los cupos y los avisos se encarga la secretaria. Acá solo ves quién viene.</p>
+            {% elif proximas %}
+            <h2>Hoy no atendés</h2><p>Tu próximo día es el {{ proximas.0.dia }}.{% if agenda.medico_confirma %} Te vamos a preguntar la noche anterior.{% endif %}</p>
             {% else %}
-            <h2>Todavía no hay días marcados</h2><p>Los días y los cupos los carga la secretaria. Cuando estén, acá vas a poder decir si atendés.</p>
+            <h2>Todavía no hay días marcados</h2><p>Los días y los cupos los carga la secretaria.{% if agenda.medico_confirma %} Cuando estén, acá vas a poder decir si atendés.{% endif %}</p>
             {% endif %}
           {% endfor %}
         </div>
@@ -45,7 +47,7 @@
         <h2>Próximos días</h2>
         <ul class="proximas">
           {% for p in proximas %}<li><div><strong>{{ p.dia|capfirst }}</strong> <span class="suave">{% if p.jornada.no_atiende_en %}No atendés{% elif p.dados == 0 %}Nadie sacó turno{% elif p.dados == 1 %}1 turno{% else %}{{ p.dados }} turnos{% endif %}</span></div>
-            {% if not p.jornada.no_atiende_en %}<form method="post" action="{% url 'atiendo' p.jornada.id %}">{% csrf_token %}<button class="boton chico claro" name="respuesta" value="no_atiende" aria-label="No atiendo el {{ p.dia }}">No atiendo</button></form>{% endif %}</li>{% endfor %}
+            {% if agenda.medico_confirma and not p.jornada.no_atiende_en %}<form method="post" action="{% url 'atiendo' p.jornada.id %}">{% csrf_token %}<button class="boton chico claro" name="respuesta" value="no_atiende" aria-label="No atiendo el {{ p.dia }}">No atiendo</button></form>{% endif %}</li>{% endfor %}
         </ul>
       </section>
       {% endif %}

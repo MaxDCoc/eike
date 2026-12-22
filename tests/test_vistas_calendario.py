@@ -90,7 +90,7 @@ def test_el_dia_de_hoy_ofrece_no_atiende_aunque_nadie_tenga_turno(client, hora, 
     r = client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"})
     t = texto(r)
     assert "Borrar este día" not in t
-    assert "No atiende hoy" in t
+    assert "atiende hoy? La gente lo ve antes de salir de su casa. Sí, atiende No atiende" in t
     r = client.post(f"/jornada/{jornada.id}/borrar", follow=True)
     assert "marcá que no atiende" in texto(r)
     assert agenda.jornada_set.exists()
@@ -159,3 +159,59 @@ def test_secretaria_de_otra_agenda(client, hora, jornada):
     assert cambiar(client, jornada, 10, 2).status_code == 404
     assert client.post(f"/jornada/{jornada.id}/borrar").status_code == 404
     assert client.get(f"/agenda/{jornada.agenda_id}/calendario").status_code == 404
+
+
+# --- Lo que decidía el médico ---
+
+
+def quien_confirma(client, agenda, medico):
+    r = client.post(f"/agenda/{agenda.id}/quien-confirma", {"medico": medico})
+    agenda.refresh_from_db()
+    return r
+
+
+def test_la_secretaria_se_encarga_de_todo_y_lo_puede_deshacer(client, calendario, agenda, medico):
+    assert "Al médico y a vos les llega un WhatsApp" in texto(client.get(calendario))
+    r = quien_confirma(client, agenda, "0")
+    assert (r.status_code, agenda.medico_confirma) == (302, False)
+    assert "Al médico no le llega ningún mensaje" in texto(client.get(calendario))
+    quien_confirma(client, agenda, "1")
+    assert agenda.medico_confirma
+
+
+def test_sin_cuenta_del_medico_no_hay_nada_que_elegir(client, calendario, agenda):
+    r = client.get(calendario)
+    assert "Al médico no le llega ningún mensaje" in texto(r)
+    assert "quien-confirma" not in r.content.decode()
+
+
+@pytest.mark.parametrize("rol", ["medico", "secretaria"])
+def test_quien_confirma_lo_elige_solo_su_secretaria(client, hora, agenda, medico, rol):
+    if rol == "medico":
+        otro = medico
+    else:
+        otro = crear_cuenta(60)
+        dar_rol(otro, crear_agenda(), "secretaria")
+    entrar(client, otro)
+    assert quien_confirma(client, agenda, "0").status_code == 404
+    assert agenda.medico_confirma
+
+
+def test_la_secretaria_confirma_el_dia_anterior(client, calendario, hora, jornada):
+    ruta = f"{calendario}?mes=2027-01&dia=2027-01-12"
+    assert "atiende mañana?" not in texto(client.get(ruta))
+    hora.poner(11, "11:30")
+    assert "¿Dr. Raúl Benítez atiende mañana?" in texto(client.get(ruta))
+    r = client.post(f"/jornada/{jornada.id}/atiendo", {"respuesta": "atiende"})
+    t = texto(client.get(r["Location"]))
+    assert "Atiende mañana Confirmado a las 11:30" in t
+    assert "atiende mañana?" not in t
+    assert "No atiende ese día" in t or "Borrar este día" in t
+
+
+def test_el_mismo_dia_se_vuelve_a_preguntar(client, calendario, hora, jornada, secretaria):
+    responder(jornada.id, secretaria, "atiende", a_las(11, "18:00"))
+    hora.poner(12, "10:00")
+    entrar(client, secretaria)
+    ruta = f"{calendario}?mes=2027-01&dia=2027-01-12"
+    assert "¿Dr. Raúl Benítez atiende hoy?" in texto(client.get(ruta))

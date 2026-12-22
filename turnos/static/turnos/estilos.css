@@ -281,6 +281,9 @@ a[href^="tel:"]:not(.boton), .junto { white-space: nowrap; }
 .aviso.entra { animation: entra 0.3s var(--sale); }
 @keyframes entra { from { opacity: 0; transform: translateY(-0.5rem); } }
 
+.por-confirmar { padding: 1.1rem; border-radius: 0.85rem; background: #ddd6f3; }
+.por-confirmar .suave { color: var(--tinta); }
+
 .hoja { background: var(--papel); border-radius: 1.2rem; padding: clamp(1.2rem, 4vw, 2rem); }
 
 /* ---------- Página del consultorio ---------- */

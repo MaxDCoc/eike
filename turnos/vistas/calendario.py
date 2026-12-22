@@ -12,13 +12,15 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from turnos import reloj
+from turnos.dominio.confirmacion import ronda_de
 from turnos.dominio.fechas import MESES, dia_largo
 from turnos.errores import ErrorDeNegocio
-from turnos.models import Jornada
+from turnos.models import Jornada, Membresia
 from turnos.servicios.cupos import cambiar_cupos, reparto
 from turnos.servicios.jornadas import CUPOS_MAXIMOS, borrar_jornada, crear_jornadas, por_que_no_se_borra
 from turnos.servicios.turnos import activos
 from turnos.sesion import con_rol
+from turnos.vistas.pregunta import armar_pregunta
 
 HASTA = timedelta(days=366)
 
@@ -98,6 +100,7 @@ def _detalle(jornada: Jornada, ahora, escrito: dict) -> dict:
     hoy, r = timezone.localdate(ahora), reparto(jornada, ahora)
     es_hoy = jornada.fecha == hoy
     abierto = jornada.fecha >= hoy and not jornada.no_atiende_en
+    se_confirma = abierto and ronda_de(jornada, ahora) is not None
     return {
         "jornada": jornada,
         "dia": dia_largo(jornada.fecha).capitalize(),
@@ -107,6 +110,7 @@ def _detalle(jornada: Jornada, ahora, escrito: dict) -> dict:
         "minimo_total": max(r.dados, 1),
         "maximo": CUPOS_MAXIMOS,
         "es_hoy": es_hoy,
+        "p": armar_pregunta(jornada, ahora, Membresia.Rol.SECRETARIA) if se_confirma else None,
         "la_app_cerro": ahora >= jornada.cierra_app,
         "se_cambia": abierto,
         "se_borra": por_que_no_se_borra(jornada, ahora) is None,
@@ -128,6 +132,7 @@ def _pantalla(request, agenda, mes: date, dia: date | None, **datos):
     }
     datos = {
         "agenda": agenda,
+        "hay_medico": agenda.membresia_set.filter(rol=Membresia.Rol.MEDICO).exists(),
         "titulo_mes": f"{MESES[mes.month - 1].capitalize()} de {mes.year}",
         "mes": f"{mes:%Y-%m}",
         "anterior": f"{mes - timedelta(days=1):%Y-%m}",
@@ -174,6 +179,22 @@ def cupos(request, jornada_id):
         return _pantalla(request, request.agenda, mes, jornada.fecha, error_cupos=e.mensaje, escrito=escrito)
     messages.success(request, f"Cupos guardados: {r.total - r.app} para la fila y {r.app} para la app")
     return redirect(ruta_del_dia(jornada))
+
+
+@require_POST
+@con_rol("secretaria")
+def quien_confirma(request, agenda_id):
+    """Para el médico que no quiere saber nada con el celular: de todo se encarga la secretaria."""
+    agenda = request.agenda
+    agenda.medico_confirma = request.POST.get("medico") == "1"
+    agenda.save(update_fields=["medico_confirma"])
+    messages.success(
+        request,
+        "También se le pregunta al médico"
+        if agenda.medico_confirma
+        else "Listo: al médico no le llega nada más",
+    )
+    return redirect(reverse("calendario", args=[agenda.id]))
 
 
 @require_POST

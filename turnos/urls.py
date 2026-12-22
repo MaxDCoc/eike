@@ -24,6 +24,7 @@ urlpatterns = [
     # Médico
     path("agenda/<int:agenda_id>/hoy", medico.hoy, name="medico_hoy"),
     path("agenda/<int:agenda_id>/calendario", calendario.calendario, name="calendario"),
+    path("agenda/<int:agenda_id>/quien-confirma", calendario.quien_confirma, name="quien_confirma"),
     path("jornada/<int:jornada_id>/cupos", calendario.cupos, name="cupos"),
     path("jornada/<int:jornada_id>/borrar", calendario.borrar, name="borrar_jornada"),
     path("jornada/<int:jornada_id>/atiendo", medico.atiendo, name="atiendo"),

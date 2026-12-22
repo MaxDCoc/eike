@@ -32,6 +32,11 @@ class Agenda(models.Model):
     hora_fila = models.TimeField("la gente hace fila desde")
     hora_anotan = models.TimeField("la secretaria anota desde")
     hora_inicio = models.TimeField("el médico empieza a las")
+    medico_confirma = models.BooleanField(
+        "preguntarle también al médico si atiende",
+        default=True,
+        help_text="Sin marcar, al médico no le llega ningún mensaje: de todo se encarga la secretaria.",
+    )
 
     class Meta:
         verbose_name = "agenda de un médico"
@@ -39,6 +44,10 @@ class Agenda(models.Model):
 
     def __str__(self) -> str:
         return f"{self.medico_nombre} en {self.consultorio}"
+
+    def al_medico_se_le_pregunta(self) -> bool:
+        """Solo si tiene cuenta y no lo delegó. A la secretaria se le pregunta siempre."""
+        return self.medico_confirma and self.membresia_set.filter(rol=Membresia.Rol.MEDICO).exists()
 
     def minimo_para_la_fila(self, total: int) -> int:
         return self.minimo_fila if self.minimo_fila is not None else (total + 1) // 2

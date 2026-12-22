@@ -6,9 +6,9 @@ import pytest
 from tests.ayudas import a_las, crear_agenda, crear_cuenta, dar_rol, texto
 from tests.test_sesion import entrar
 from turnos.models import Confirmacion, Jornada
-from turnos.servicios.jornadas import crear_jornada
+from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.links import link_confirmar
-from turnos.servicios.turnos import anotar_en_fila, tomar_por_app
+from turnos.servicios.turnos import anotar_en_fila, siguiente, tomar_por_app
 
 VENCIDO = "Este link ya no sirve. Entrá con tu DNI."
 
@@ -134,3 +134,44 @@ def test_avisa_desde_mi_dia_que_no_atiende_un_dia_que_viene(client, hora, medico
     assert "calendario" not in r.content.decode()
     r = client.post(f"/jornada/{jornada.id}/atiendo", {"respuesta": "no_atiende", "seguro": "1"}, follow=True)
     assert "No atendés" in texto(r)
+
+
+# --- Cuando de todo se encarga la secretaria ---
+
+
+def test_mi_dia_no_le_pregunta_nada_si_se_encarga_la_secretaria(client, hora, medico, agenda, jornada):
+    crear_jornada(agenda, date(2027, 1, 13))
+    agenda.medico_confirma = False
+    agenda.save()
+    anotar_en_fila(jornada.id, "Rosa Gómez", uuid4(), a_las(12, "16:10"))
+    entrar(client, medico)
+    for dia, momento in ((11, "18:30"), (12, "12:00"), (12, "18:30")):
+        hora.poner(dia, momento)
+        r = client.get(f"/agenda/{agenda.id}/hoy")
+        assert "¿Atendés" not in texto(r)
+        assert "/atiendo" not in r.content.decode()
+        assert "Te vamos a preguntar" not in texto(r)
+    t = texto(r)
+    assert "Hoy atendés desde las 17:00" in t
+    assert "Rosa Gómez" in t
+
+
+def test_mi_dia_dice_si_la_secretaria_aviso_que_no_atiende(client, hora, medico, agenda, jornada, secretaria):
+    agenda.medico_confirma = False
+    agenda.save()
+    hora.poner(12, "12:00")
+    responder(jornada.id, secretaria, "no_atiende", hora.valor)
+    entrar(client, medico)
+    t = texto(client.get(f"/agenda/{agenda.id}/hoy"))
+    assert "Martes 12 de enero: no atiende" in t
+    assert "Hoy atendés" not in t
+
+
+def test_el_link_le_habla_a_la_secretaria(client, hora, jornada, secretaria):
+    hora.poner(12, "17:05")
+    link = link_confirmar(jornada, secretaria).removeprefix("http://localhost:8000")
+    anotar_en_fila(jornada.id, "Ana", uuid4(), hora.valor)
+    siguiente(jornada.id, hora.valor)
+    t = texto(client.get(link))
+    assert "Ya empezó" in t
+    assert "Ya empezaste" not in t

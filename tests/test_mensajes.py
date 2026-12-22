@@ -149,3 +149,31 @@ def test_dos_mensajeros_a_la_vez_no_mandan_dos_veces():
 
     a_la_vez(correr, [1, 2, 3])
     assert len(buzon.enviados) == 3
+
+
+# --- El médico que no quiere saber nada con el celular ---
+
+
+def a_quienes(jornada):
+    return set(
+        Mensaje.objects.filter(clave__startswith=f"rec:{jornada.id}:").values_list("celular", flat=True)
+    )
+
+
+def test_si_se_encarga_la_secretaria_al_medico_no_le_llega_nada(equipo, medico, secretaria):
+    equipo.agenda.medico_confirma = False
+    equipo.agenda.save()
+    assert programados((11, "18:00"), (11, "20:00"), (12, "11:00"), (12, "12:30")) == [1, 1, 1, 1]
+    assert a_quienes(equipo) == {secretaria.celular}
+
+
+def test_un_medico_sin_cuenta_no_hace_falta(jornada, secretaria):
+    assert programados((11, "18:00")) == [1]
+    assert a_quienes(jornada) == {secretaria.celular}
+
+
+def test_si_no_hay_secretaria_se_le_pregunta_al_medico_igual(jornada, medico):
+    jornada.agenda.medico_confirma = False
+    jornada.agenda.save()
+    assert programados((11, "18:00")) == [1]
+    assert a_quienes(jornada) == {medico.celular}

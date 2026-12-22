@@ -11,7 +11,7 @@ from django.utils import timezone
 from turnos.dominio.confirmacion import confirmada_por, es_de_madrugada
 from turnos.dominio.fechas import dia_corto
 from turnos.mensajeria.base import EnvioFallido, Mensajeria
-from turnos.models import Jornada, Mensaje, Turno
+from turnos.models import Agenda, Jornada, Membresia, Mensaje, Turno
 from turnos.servicios.links import link_confirmar
 
 log = logging.getLogger(__name__)
@@ -34,6 +34,14 @@ def _falta_confirmar(j: Jornada, para: str) -> bool:
     return confirmada is None or (para == "dia" and confirmada[0] != "dia")
 
 
+def _a_quienes(agenda: Agenda) -> list[Membresia]:
+    """Al médico no, si lo delegó. Pero si no hay secretaria, alguien tiene que contestar."""
+    equipo = list(agenda.membresia_set.select_related("cuenta"))
+    if agenda.medico_confirma:
+        return equipo
+    return [m for m in equipo if m.rol == Membresia.Rol.SECRETARIA] or equipo
+
+
 def programar_recordatorios(ahora: datetime) -> int:
     hoy = timezone.localdate(ahora)
     nuevos = 0
@@ -44,7 +52,7 @@ def programar_recordatorios(ahora: datetime) -> int:
         for para, momento in _momentos(j):
             if not momento <= ahora < momento + SIRVE_POR or not _falta_confirmar(j, para):
                 continue
-            for m in j.agenda.membresia_set.select_related("cuenta"):
+            for m in _a_quienes(j.agenda):
                 _, nuevo = Mensaje.objects.get_or_create(
                     clave=f"rec:{j.id}:{m.cuenta_id}:{timezone.localtime(momento):%d%H%M}",
                     defaults={

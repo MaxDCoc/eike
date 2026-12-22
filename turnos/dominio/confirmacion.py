@@ -12,6 +12,7 @@ Estado = Literal["no_atiende", "confirmado", "confirmado_vispera", "sin_confirma
 
 MADRUGADA = time(9)
 VALE_NO_SE = timedelta(minutes=15)
+PREGUNTA_POR_MANANA = time(18)
 
 
 def es_de_madrugada(j: Jornada) -> bool:

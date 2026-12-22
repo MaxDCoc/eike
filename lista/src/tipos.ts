@@ -25,6 +25,10 @@ export interface SinJornada {
   ahora: string
   fecha: string
   dias: Dia[]
+  /** Si al médico también se le pregunta. Una lista guardada por una versión anterior no lo trae. */
+  medico_confirma?: boolean
+  /** Mañana, si falta decir si atiende y es momento de preguntarle al médico. */
+  por_confirmar?: string | null
 }
 
 export interface Foto extends Omit<SinJornada, 'jornada_id'> {

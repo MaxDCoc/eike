@@ -5,19 +5,24 @@ repetir nada y respetando los números que ya le dijo a la gente.
 """
 
 from dataclasses import dataclass, replace
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
 
-from turnos.dominio.confirmacion import estado_publico, lista_habilitada
+from turnos.dominio.confirmacion import (
+    PREGUNTA_POR_MANANA,
+    confirmada_por,
+    estado_publico,
+    lista_habilitada,
+)
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Agenda, Cupo, Jornada, OperacionAplicada, Turno, en_argentina
 from turnos.servicios.cupos import reparto
 from turnos.servicios.jornadas import CUPOS_MAXIMOS, bloquear
-from turnos.servicios.turnos import activos, libres_fila, limpiar_nombre, mover
+from turnos.servicios.turnos import activos, entro_la_ultima, libres_fila, limpiar_nombre, mover
 
 
 @dataclass(frozen=True)
@@ -42,6 +47,22 @@ def _estado_turno(numero: int, actual: int) -> str:
     return "paso" if numero < actual else "adentro" if numero == actual else "espera"
 
 
+def _por_confirmar(agenda: Agenda, ahora: datetime) -> str | None:
+    """Mañana, si falta decir si atiende y es momento de preguntarle.
+
+    Es decir, a la tarde o apenas entra la última persona: después el médico se va.
+    """
+    hoy = timezone.localdate(ahora)
+    manana = agenda.jornada_set.filter(fecha=hoy + timedelta(days=1), no_atiende_en=None).first()
+    if manana is None or confirmada_por(manana, manana.confirmaciones()):
+        return None
+    if timezone.localtime(ahora).time() < PREGUNTA_POR_MANANA:
+        del_dia = agenda.jornada_set.filter(fecha=hoy).first()
+        if del_dia is None or not entro_la_ultima(del_dia):
+            return None
+    return manana.fecha.isoformat()
+
+
 def foto_sin_jornada(agenda: Agenda, ahora: datetime) -> dict:
     hoy = timezone.localdate(ahora)
     dias = (
@@ -56,6 +77,8 @@ def foto_sin_jornada(agenda: Agenda, ahora: datetime) -> dict:
         "ahora": timezone.localtime(ahora).isoformat(),
         "fecha": hoy.isoformat(),
         "dias": [{"fecha": d.fecha.isoformat(), "turnos": d.dados} for d in dias],
+        "medico_confirma": agenda.al_medico_se_le_pregunta(),
+        "por_confirmar": _por_confirmar(agenda, ahora),
     }
 
 

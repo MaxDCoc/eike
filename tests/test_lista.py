@@ -9,7 +9,7 @@ from turnos.models import Turno
 from turnos.servicios import lista as s
 from turnos.servicios.cupos import cambiar_cupos
 from turnos.servicios.jornadas import crear_jornada, responder
-from turnos.servicios.turnos import anotar_en_mostrador, tomar_por_app
+from turnos.servicios.turnos import anotar_en_fila, anotar_en_mostrador, siguiente, tomar_por_app
 
 AHORA = a_las(12, "17:00")
 EQUIPO = uuid4()
@@ -303,3 +303,44 @@ def test_la_foto_dice_hasta_que_numero_hay_y_cuantos_tiene_la_app(hoy):
     hoy.refresh_from_db()
     f = s.foto(hoy, AHORA, EQUIPO)
     assert (f["ultimo"], f["libres_app"], f["libres_fila"]) == (14, 3, list(range(1, 12)))
+
+
+# --- Acordarse de preguntar por mañana ---
+
+
+def por_confirmar(jornada, dia, hora):
+    jornada.refresh_from_db()
+    return s.foto(jornada, a_las(dia, hora))["por_confirmar"]
+
+
+def test_recuerda_preguntar_por_manana_mientras_el_medico_esta(agenda, jornada, secretaria):
+    manana = crear_jornada(agenda, a_las(13, "10:00").date())
+    assert por_confirmar(jornada, 12, "17:59") is None
+    assert por_confirmar(jornada, 12, "18:00") == "2027-01-13"
+    responder(manana.id, secretaria, "atiende", a_las(12, "18:05"))
+    assert por_confirmar(jornada, 12, "18:06") is None
+
+
+def test_si_ya_entro_la_ultima_persona_lo_recuerda_antes(agenda, jornada):
+    crear_jornada(agenda, a_las(13, "10:00").date())
+    anotar_en_fila(jornada.id, "Ana", uuid4(), a_las(12, "11:00"))
+    assert por_confirmar(jornada, 12, "11:30") is None
+    siguiente(jornada.id, a_las(12, "11:40"))
+    assert por_confirmar(jornada, 12, "11:41") == "2027-01-13"
+
+
+def test_no_recuerda_nada_si_manana_no_atiende(agenda, jornada, secretaria):
+    assert por_confirmar(jornada, 12, "19:00") is None
+    manana = crear_jornada(agenda, a_las(13, "10:00").date())
+    responder(manana.id, secretaria, "no_atiende", a_las(12, "18:05"))
+    assert por_confirmar(jornada, 12, "19:00") is None
+
+
+def test_un_dia_sin_atencion_tambien_lo_recuerda(agenda, jornada):
+    assert s.foto_sin_jornada(agenda, a_las(11, "18:10"))["por_confirmar"] == "2027-01-12"
+
+
+def test_la_foto_dice_si_el_medico_tambien_contesta(agenda, jornada, medico):
+    assert s.foto(jornada, a_las(12, "12:00"))["medico_confirma"] is True
+    agenda.membresia_set.all().delete()
+    assert s.foto(jornada, a_las(12, "12:00"))["medico_confirma"] is False

@@ -2,7 +2,7 @@
 <div class="estado no_atiende"><p><strong>{{ p.dia|capfirst }}: no atiende</strong> <span>Se cancelaron los turnos y se avisó por WhatsApp a quienes los sacaron por la app.</span></p></div>
 {% else %}
   {% if p.contestado %}
-  <div class="estado confirmado"><p><strong>{% if p.llego %}Ya empezaste{% else %}{{ p.respuesta }} {{ p.cuando }}{% endif %}</strong> <span>{% if p.llego %}Desde las{% else %}Lo dijiste a las{% endif %} {{ p.a_las|date:"H:i" }}. {% if p.dados == 1 %}Hay 1 turno dado{% else %}Hay {{ p.dados }} turnos dados{% endif %}.</span></p></div>
+  <div class="estado confirmado"><p><strong>{% if p.llego %}{{ p.empezo }}{% else %}{{ p.respuesta }} {{ p.cuando }}{% endif %}</strong> <span>{% if p.llego %}Desde las{% else %}Lo dijiste a las{% endif %} {{ p.a_las|date:"H:i" }}. {% if p.dados == 1 %}Hay 1 turno dado{% else %}Hay {{ p.dados }} turnos dados{% endif %}.</span></p></div>
   {% else %}
   <div>
     <h2>{{ p.pregunta }}</h2>

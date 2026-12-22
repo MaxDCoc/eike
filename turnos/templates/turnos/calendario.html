@@ -31,6 +31,14 @@
       <h2>{{ detalle.dia }}</h2>
       {% if detalle.jornada.no_atiende_en %}<p>Se avisó que no atiende.</p>
       {% else %}<p>Empieza a las {{ detalle.jornada.hora_inicio|date:"H:i" }}. {% if detalle.reparto.dados == 0 %}Todavía nadie tiene turno.{% else %}Turnos dados: {{ detalle.reparto.dados_app }} por la app y {{ detalle.reparto.dados_fila }} en la fila.{% endif %}</p>{% endif %}
+      {% with p=detalle.p %}{% if p %}
+      {% if p.contestado %}<div class="estado confirmado"><p><strong>{% if p.llego %}Ya empezó{% else %}Atiende {{ p.cuando }}{% endif %}</strong> <span>{% if p.llego %}Desde las{% else %}Confirmado a las{% endif %} {{ p.a_las|date:"H:i" }}</span></p></div>
+      {% else %}<div class="pila por-confirmar">
+        <h3>{{ p.pregunta }}</h3>
+        <p class="suave">{% if p.anoche %}Anoche quedó en que sí. Falta confirmarlo hoy.{% else %}La gente lo ve antes de salir de su casa.{% endif %}</p>
+        <div class="acciones parejas"><button class="boton" form="atiende" name="respuesta" value="atiende">{{ p.si }}</button><button class="boton claro peligro" form="atiende" name="respuesta" value="no_atiende">{{ p.no }}</button></div>
+      </div>{% endif %}
+      {% endif %}{% endwith %}
       {% if error_cupos %}<p class="aviso error" role="alert">{{ error_cupos }}</p>{% endif %}
       {% if detalle.se_cambia %}
       <div class="cupos pila" data-cupos>
@@ -44,7 +52,7 @@
       </div>
       {% endif %}
       {% if detalle.se_borra %}<button class="boton claro" form="borrar">Borrar este día</button>
-      {% elif detalle.se_avisa %}<button class="boton claro peligro" form="no-atiende" name="respuesta" value="no_atiende">No atiende{% if detalle.es_hoy %} hoy{% else %} ese día{% endif %}</button>{% endif %}
+      {% elif detalle.se_avisa and not detalle.p or detalle.p.contestado %}<button class="boton claro peligro" form="atiende" name="respuesta" value="no_atiende">No atiende{% if detalle.es_hoy %} hoy{% else %} ese día{% endif %}</button>{% endif %}
     </section>
     {% endif %}
     <section class="hoja pila" data-cupos>
@@ -60,11 +68,23 @@
       <p class="suave">Al menos la mitad queda siempre para la fila.</p>
       <button class="boton ancho" data-marcar>Marcar días</button>
     </section>
+    <section class="hoja pila">
+      <h2>Quién confirma si atiende</h2>
+      {% if hay_medico and agenda.medico_confirma %}
+      <p>Al médico y a vos les llega un WhatsApp. Contesta quien pueda.</p>
+      <p class="suave">Si el médico prefiere solo atender, encargate vos: no le llega nada más.</p>
+      <button class="boton claro" form="quien-confirma" name="medico" value="0">Me encargo yo</button>
+      {% else %}
+      <p>Vos. Al médico no le llega ningún mensaje: solo atiende.</p>
+      {% if hay_medico %}<button class="boton claro" form="quien-confirma" name="medico" value="1">Preguntarle también al médico</button>{% endif %}
+      {% endif %}
+    </section>
   </div>
 </form>
+{% if hay_medico %}<form id="quien-confirma" method="post" action="{% url 'quien_confirma' agenda.id %}" hidden>{% csrf_token %}</form>{% endif %}
 {% if detalle %}
 <form id="cupos" method="post" action="{% url 'cupos' detalle.jornada.id %}#detalle" hidden>{% csrf_token %}</form>
 <form id="borrar" method="post" action="{% url 'borrar_jornada' detalle.jornada.id %}" hidden>{% csrf_token %}</form>
-<form id="no-atiende" method="post" action="{% url 'atiendo' detalle.jornada.id %}" hidden>{% csrf_token %}</form>
+<form id="atiende" method="post" action="{% url 'atiendo' detalle.jornada.id %}#detalle" hidden>{% csrf_token %}</form>
 {% endif %}
 {% endblock %}

@@ -22,6 +22,8 @@ main:has(> #lista) { padding-bottom: 0; }
 .aviso.con-boton { flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .aviso.con-boton > :first-child { flex: 1 1 16rem; }
 .aviso.sin-red strong { white-space: nowrap; }
+.aviso.por-manana { margin-bottom: 1.2rem; }
+.aviso.por-manana strong { font-weight: 600; }
 
 .mensaje, .pregunta { display: grid; gap: 1rem; max-width: 40rem; }
 .pregunta .boton { flex: 1 1 8rem; }

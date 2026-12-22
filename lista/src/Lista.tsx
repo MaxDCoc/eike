@@ -56,7 +56,7 @@ export function Pantalla({ lista, calendario, medico, consultorio, marca, otras,
   } else if (dia) {
     cuerpo = <OtroDia lista={lista} fecha={dia} calendario={calendario} />
   } else if (f && !f.habilitada && !sinRed) {
-    cuerpo = <Pregunta medico={medico} escribiendo={nombre} responder={responder} error={error} pedirNo={() => setDialogo('no_atiende')} />
+    cuerpo = <Pregunta medico={f.medico_confirma ? medico : null} escribiendo={nombre} responder={responder} error={error} pedirNo={() => setDialogo('no_atiende')} />
   } else if (f?.estado === 'no_atiende') {
     cuerpo = (
       <Mensaje titulo="Hoy no atiende">
@@ -127,6 +127,9 @@ export function Pantalla({ lista, calendario, medico, consultorio, marca, otras,
           )}
         </div>
         <Avisos e={e} lista={lista} />
+        {!sinRed && !otraPestana && !dia && (f ?? e.sinJornada)?.por_confirmar && (
+          <PorManana medico={medico} ruta={`${calendario}?mes=${(f ?? e.sinJornada)!.por_confirmar!.slice(0, 7)}&dia=${(f ?? e.sinJornada)!.por_confirmar}#detalle`} />
+        )}
         {cuerpo}
       </div>
 
@@ -262,8 +265,17 @@ function queDecir(a: Aviso): string {
   return `No se pudo anotar a ${a.nombre}. Anotá el nombre de nuevo.`
 }
 
+function PorManana({ medico, ruta }: { medico: string; ruta: string }) {
+  return (
+    <div className="aviso por-manana entra con-boton">
+      <span><strong>¿{medico} atiende mañana?</strong> Preguntale antes de que se vaya.</span>
+      <a className="boton chico" href={ruta}>Contestar</a>
+    </div>
+  )
+}
+
 function Pregunta({ medico, escribiendo, responder, error, pedirNo }: {
-  medico: string; escribiendo: string; error: string
+  medico: string | null; escribiendo: string; error: string
   responder: (r: 'atiende' | 'no_se') => Promise<void>; pedirNo: () => void
 }) {
   const [enviando, setEnviando] = useState<string | null>(null)
@@ -274,7 +286,7 @@ function Pregunta({ medico, escribiendo, responder, error, pedirNo }: {
   return (
     <div className="hoja pregunta">
       <h2>¿El doctor atiende hoy?</h2>
-      <p className="suave">Tu respuesta se ve en la página del consultorio, así nadie viene de más. {medico} también puede contestar desde su celular.</p>
+      <p className="suave">Tu respuesta se ve en la página del consultorio, así nadie viene de más.{medico && ` ${medico} también puede contestar desde su celular.`}</p>
       <div className="acciones">
         <button type="button" className="boton" aria-busy={enviando === 'atiende'} onClick={() => elegir('atiende')}>Sí</button>
         <button type="button" className="boton rojo" onClick={pedirNo}>No</button>

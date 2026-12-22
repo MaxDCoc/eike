@@ -1,5 +1,3 @@
-from datetime import time
-
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -8,7 +6,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from turnos import reloj
-from turnos.dominio.confirmacion import confirmada_por, ronda_de
+from turnos.dominio.confirmacion import PREGUNTA_POR_MANANA, ronda_de
 from turnos.dominio.fechas import dia_largo, dia_relativo
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Jornada, Membresia
@@ -18,37 +16,12 @@ from turnos.servicios.publico import contar
 from turnos.servicios.turnos import activos
 from turnos.sesion import con_rol
 from turnos.vistas.calendario import ruta_del_dia
+from turnos.vistas.pregunta import armar_pregunta
 
-PREGUNTA_POR_MANANA = time(18)
 DIAS_A_LA_VISTA = 8
 
 
 # --- Mi día ---
-
-
-def _pregunta(jornada: Jornada, ahora, rol: str) -> dict:
-    """Qué hay que preguntar sobre ese día, o qué se contestó."""
-    hoy = timezone.localdate(ahora)
-    confirmada = confirmada_por(jornada, jornada.confirmaciones())
-    es_hoy = jornada.fecha == hoy
-    contestado = confirmada is not None and (not es_hoy or confirmada[0] == "dia")
-    cuando = dia_relativo(jornada.fecha, hoy)
-    es_medico, nombre = rol == Membresia.Rol.MEDICO, jornada.agenda.medico_nombre
-    return {
-        "jornada": jornada,
-        "dia": dia_largo(jornada.fecha),
-        "cuando": cuando,
-        "pregunta": f"¿Atendés {cuando}?" if es_medico else f"¿{nombre} atiende {cuando}?",
-        "respuesta": "Dijiste que atendés" if es_medico else "Dijiste que atiende",
-        "si": "Sí, atiendo" if es_medico else "Sí, atiende",
-        "no": "No atiendo" if es_medico else "No atiende",
-        "contestado": contestado,
-        "a_las": timezone.localtime(confirmada[1]) if confirmada else None,
-        "anoche": confirmada is not None and not contestado,
-        "llego": jornada.llego_en is not None,
-        "no_atiende": jornada.no_atiende_en is not None,
-        "dados": activos(jornada.id).count(),
-    }
 
 
 def _toca_preguntar(jornada: Jornada, del_dia: Jornada | None, ahora) -> bool:
@@ -57,6 +30,15 @@ def _toca_preguntar(jornada: Jornada, del_dia: Jornada | None, ahora) -> bool:
     if ronda == "vispera":
         return del_dia is None or timezone.localtime(ahora).time() >= PREGUNTA_POR_MANANA
     return ronda is not None
+
+
+def _preguntas(agenda, proximas: list[Jornada], del_dia: Jornada | None, ahora) -> list[dict]:
+    if not agenda.medico_confirma:
+        # De contestar se encarga la secretaria. Solo se le muestra si ella avisó que hoy no atiende.
+        proximas = [del_dia] if del_dia and del_dia.no_atiende_en else []
+    return [
+        armar_pregunta(j, ahora, Membresia.Rol.MEDICO) for j in proximas if _toca_preguntar(j, del_dia, ahora)
+    ]
 
 
 def _seguro(request, jornada: Jornada, rol: str, accion: str, volver: str):
@@ -101,9 +83,7 @@ def hoy(request, agenda_id):
         "agenda": request.agenda,
         "ahora": ahora,
         "del_dia": del_dia,
-        "preguntas": [
-            _pregunta(j, ahora, request.rol) for j in proximas if _toca_preguntar(j, del_dia, ahora)
-        ],
+        "preguntas": _preguntas(request.agenda, proximas, del_dia, ahora),
         "proximas": [
             {"jornada": j, "dia": dia_largo(j.fecha), "dados": activos(j.id).count()}
             for j in proximas
@@ -140,5 +120,5 @@ def confirmar(request, token):
     return render(
         request,
         "turnos/confirmar.html",
-        {"p": _pregunta(jornada, ahora, membresia.rol), "agenda": jornada.agenda},
+        {"p": armar_pregunta(jornada, ahora, membresia.rol), "agenda": jornada.agenda},
     )
