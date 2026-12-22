@@ -1,0 +1,14 @@
+# Solo la base de datos. Alternativa a iniciar.ps1 si no hay PostgreSQL instalado.
+services:
+  base:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: eike
+      POSTGRES_DB: eike
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - eike-datos:/var/lib/postgresql
+volumes:
+  eike-datos:

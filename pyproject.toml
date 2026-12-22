@@ -1,0 +1,46 @@
+[project]
+name = "eike"
+version = "0.1.0"
+description = "Turnos y fila para consultorios"
+requires-python = ">=3.13"
+dependencies = [
+    "django>=5.2,<5.3",
+    "psycopg[binary]>=3.2",
+    "dj-database-url>=2.3",
+    "python-dotenv>=1.0",
+    "whitenoise>=6.9",
+    "gunicorn>=23 ; sys_platform != 'win32'",
+    "phonenumbers>=9",
+    "django-axes>=8",
+    "httpx>=0.28",
+    "tzdata",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-django>=4.11",
+    "pytest-playwright>=0.7",
+    "pytest-xdist>=3.6",
+    "ruff>=0.9",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error::RuntimeWarning"]
+markers = ["navegador: pruebas en un navegador real"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+extend-exclude = ["turnos/migrations", "lista", "docs", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "RUF012", "DJ008"]
