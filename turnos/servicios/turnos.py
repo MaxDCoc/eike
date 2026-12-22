@@ -4,7 +4,7 @@ Toda función que escribe bloquea primero la jornada y recién después busca lu
 así dos pedidos simultáneos nunca ven el mismo lugar libre.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from hmac import compare_digest
 from typing import NamedTuple
 from uuid import UUID
@@ -17,6 +17,9 @@ from turnos.errores import ErrorDeNegocio
 from turnos.models import Cuenta, Cupo, Jornada, Turno
 from turnos.servicios.jornadas import bloquear, codigo_nuevo
 
+# Si la lista no se vio en este rato, el consultorio está sin internet y podría estar dando ese número.
+LISTA_VISTA_HACE = timedelta(seconds=30)
+
 
 class Disponibles(NamedTuple):
     fila: int
@@ -24,7 +27,8 @@ class Disponibles(NamedTuple):
 
 
 def limpiar_nombre(nombre: str) -> str:
-    limpio = " ".join(nombre.split())[:80].strip()
+    visible = "".join(c for c in nombre if c.isprintable() or c.isspace())
+    limpio = " ".join(visible.split())[:80].strip()
     if not limpio:
         raise ErrorDeNegocio("falta_nombre", "Escribí un nombre.")
     return limpio
@@ -128,6 +132,10 @@ def anotar_en_mostrador(
             return turno
         if timezone.localdate(ahora) != jornada.fecha:
             raise ErrorDeNegocio("solo_en_el_dia", "El código sirve solo el día de atención.")
+        if jornada.lista_vista_en is None or ahora - jornada.lista_vista_en > LISTA_VISTA_HACE:
+            raise ErrorDeNegocio(
+                "consultorio_sin_internet", "El consultorio está sin internet. Anotate con la secretaria."
+            )
         _un_turno_por_persona(jornada, cuenta)
         if not compare_digest(codigo.strip().encode(), jornada.codigo_mostrador.encode()):
             raise ErrorDeNegocio(

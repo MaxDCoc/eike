@@ -1,0 +1,224 @@
+from datetime import date
+from uuid import uuid4
+
+import pytest
+
+from tests.ayudas import a_las, crear_cuenta
+from turnos.errores import ErrorDeNegocio
+from turnos.models import Turno
+from turnos.servicios import lista as s
+from turnos.servicios.jornadas import crear_jornada, responder
+from turnos.servicios.turnos import anotar_en_mostrador, tomar_por_app
+
+AHORA = a_las(12, "17:00")
+EQUIPO = uuid4()
+
+
+@pytest.fixture
+def hoy(jornada, secretaria):
+    responder(jornada.id, secretaria, "atiende", a_las(12, "13:30"))
+    s.tomar_lista(jornada.id, EQUIPO, False, AHORA)
+    jornada.refresh_from_db()
+    return jornada
+
+
+def anotar(numero, nombre="Rosa", hecha="17:00", id=None):
+    return s.Operacion(id or uuid4(), "anotar", numero=numero, nombre=nombre, hecha_en=a_las(12, hecha))
+
+
+def pasar(numero, hecha="17:00"):
+    return s.Operacion(uuid4(), "pasar_a", numero=numero, hecha_en=a_las(12, hecha))
+
+
+def cancelar(turno_id):
+    return s.Operacion(uuid4(), "cancelar", turno_id=str(turno_id), hecha_en=AHORA)
+
+
+def aplicar(jornada, *operaciones, equipo=EQUIPO, ahora=AHORA):
+    return s.aplicar(jornada.id, equipo, list(operaciones), ahora)
+
+
+def activos():
+    return dict(Turno.objects.filter(cancelado_en=None).values_list("cupo__numero", "nombre"))
+
+
+def en_mostrador(hoy, n=1):
+    hoy.refresh_from_db()
+    return anotar_en_mostrador(hoy.id, crear_cuenta(n), hoy.codigo_mostrador, uuid4(), AHORA)
+
+
+def test_foto(hoy):
+    tomar_por_app(hoy.id, crear_cuenta(1, "Luis Sosa"), uuid4(), a_las(10, "12:00"))
+    aplicar(hoy, anotar(1), pasar(1))
+    hoy.refresh_from_db()
+    f = s.foto(hoy, AHORA, EQUIPO)
+    assert (f["fecha"], f["habilitada"], f["estado"], f["numero_actual"]) == (
+        "2027-01-12",
+        True,
+        "confirmado",
+        1,
+    )
+    assert [(t["numero"], t["nombre"], t["origen"], t["estado"]) for t in f["turnos"]] == [
+        (1, "Rosa", "fila", "adentro"),
+        (3, "Luis Sosa", "app", "espera"),
+    ]
+    assert f["libres_fila"] == [2, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    assert (f["codigo_mostrador"], f["lleva"]) == (hoy.codigo_mostrador, "este")
+
+
+def test_sin_responder(jornada):
+    tomar_por_app(jornada.id, crear_cuenta(1), uuid4(), a_las(10, "12:00"))
+    f = s.foto(jornada, AHORA, EQUIPO)
+    assert (f["habilitada"], f["turnos"], f["libres_fila"], f["codigo_mostrador"]) == (False, [], [], "")
+
+
+def test_otro_equipo_ve_la_lista_sin_codigo(hoy):
+    f = s.foto(hoy, AHORA, uuid4())
+    assert (f["lleva"], f["codigo_mostrador"]) == ("otro", "")
+
+
+def test_tomar_lista_de_otro_equipo(hoy):
+    otro = uuid4()
+    with pytest.raises(ErrorDeNegocio) as e:
+        s.tomar_lista(hoy.id, otro, False, AHORA)
+    assert e.value.codigo == "lista_en_otro_equipo"
+    s.tomar_lista(hoy.id, otro, True, AHORA)
+    hoy.refresh_from_db()
+    assert hoy.equipo_lista == otro
+
+
+def test_solo_se_lleva_la_lista_de_hoy(agenda):
+    manana = crear_jornada(agenda, date(2027, 1, 13))
+    with pytest.raises(ErrorDeNegocio) as e:
+        s.tomar_lista(manana.id, EQUIPO, False, AHORA)
+    assert e.value.codigo == "no_es_hoy"
+
+
+def test_reenviar_no_duplica(hoy):
+    ops = [anotar(1), anotar(2, "Juan"), pasar(1), anotar(3, "Ema"), pasar(2)]
+    primero = aplicar(hoy, *ops)
+    assert aplicar(hoy, *ops) == primero
+    assert activos() == {1: "Rosa", 2: "Juan", 3: "Ema"}
+
+
+def test_envio_por_mitades(hoy):
+    ops = [anotar(n, f"V{n}") for n in range(1, 6)]
+    aplicar(hoy, *ops[:3])
+    aplicar(hoy, *ops)
+    assert activos() == {n: f"V{n}" for n in range(1, 6)}
+
+
+def test_dos_con_el_mismo_nombre(hoy):
+    aplicar(hoy, anotar(1, "Ana López"), anotar(2, "Ana López"))
+    assert activos() == {1: "Ana López", 2: "Ana López"}
+
+
+def test_choque_con_el_mostrador(hoy):
+    del_mostrador = en_mostrador(hoy)
+    assert del_mostrador.numero == 1
+    [r] = aplicar(hoy, anotar(1))
+    assert (r.estado, r.numero) == ("ok", 1)
+    del_mostrador = Turno.objects.select_related("cupo").get(pk=del_mostrador.pk)
+    assert (del_mostrador.numero, del_mostrador.numero_anterior) == (2, 1)
+
+
+def test_choque_entre_dos_equipos(hoy):
+    aplicar(hoy, anotar(5, "Primera"))
+    [r] = aplicar(hoy, anotar(5, "Segunda"), equipo=uuid4())
+    assert (r.estado, r.numero) == ("cambio_numero", 1)
+    assert activos() == {5: "Primera", 1: "Segunda"}
+
+
+def test_sin_lugar(hoy):
+    aplicar(hoy, *[anotar(n, f"V{n}") for n in range(1, 13)])
+    [r] = aplicar(hoy, anotar(12, "Tarde"))
+    assert (r.estado, r.numero) == ("cambio_numero", 13)
+
+
+def test_choque_con_mostrador_sin_mas_lugar(hoy):
+    aplicar(hoy, *[anotar(n, f"V{n}") for n in range(1, 12)])
+    t = en_mostrador(hoy)
+    assert t.numero == 12
+    aplicar(hoy, anotar(12, "Tarde"))
+    assert activos()[12] == "Tarde"
+    assert activos()[13] == t.nombre
+
+
+def test_pasar_a_repetido(hoy):
+    aplicar(hoy, *[anotar(n) for n in range(1, 6)])
+    aplicar(hoy, pasar(4, "18:05"), pasar(4, "18:05"), ahora=a_las(12, "19:00"))
+    hoy.refresh_from_db()
+    assert (hoy.numero_actual, hoy.llego_en) == (4, a_las(12, "18:05"))
+
+
+def test_hora_del_equipo_adelantada(hoy):
+    aplicar(hoy, anotar(1), pasar(1, "23:00"))
+    hoy.refresh_from_db()
+    assert hoy.ultimo_movimiento == AHORA
+
+
+def test_un_equipo_viejo_no_hace_retroceder_la_fila(hoy):
+    aplicar(hoy, *[anotar(n) for n in range(1, 9)])
+    nuevo = uuid4()
+    s.tomar_lista(hoy.id, nuevo, True, AHORA)
+    aplicar(hoy, pasar(8, "18:30"), equipo=nuevo, ahora=a_las(12, "18:30"))
+    [r] = aplicar(hoy, pasar(4, "18:05"), equipo=EQUIPO, ahora=a_las(12, "18:40"))
+    assert r.estado == "ok"
+    hoy.refresh_from_db()
+    assert hoy.numero_actual == 8
+
+
+def test_volver_a_cero_borra_la_llegada(hoy):
+    aplicar(hoy, anotar(1), pasar(1), pasar(0))
+    hoy.refresh_from_db()
+    assert (hoy.numero_actual, hoy.llego_en) == (0, None)
+
+
+def test_dia_cancelado_durante_el_corte(hoy, medico):
+    responder(hoy.id, medico, "no_atiende", AHORA)
+    [r] = aplicar(hoy, anotar(1))
+    assert r.estado == "dia_cancelado"
+    t = Turno.objects.get()
+    assert (t.nombre, t.motivo, t.cancelado_en) == ("Rosa", "no_atiende", AHORA)
+
+
+def test_anotar_y_cancelar_en_el_mismo_envio(hoy):
+    alta = anotar(1)
+    r = aplicar(hoy, alta, cancelar(alta.id))
+    assert [x.estado for x in r] == ["ok", "ok"]
+    assert activos() == {}
+    assert Turno.objects.get().motivo == "secretaria"
+
+
+def test_cancelar_por_id_del_servidor(hoy):
+    [r] = aplicar(hoy, anotar(1))
+    aplicar(hoy, cancelar(r.turno_id))
+    assert activos() == {}
+
+
+def test_lo_que_no_se_entiende_se_rechaza_sin_frenar_al_resto(hoy, agenda):
+    ajeno = crear_jornada(agenda, date(2027, 1, 13))
+    de_otro_dia = tomar_por_app(ajeno.id, crear_cuenta(1), uuid4(), a_las(10, "12:00"))
+    r = aplicar(
+        hoy,
+        cancelar(de_otro_dia.id),
+        cancelar("cualquiera"),
+        pasar(99),
+        anotar(1, "   "),
+        anotar(2, "Ema"),
+    )
+    assert [x.estado for x in r] == ["rechazada"] * 4 + ["ok"]
+    de_otro_dia.refresh_from_db()
+    assert de_otro_dia.cancelado_en is None
+
+
+def test_mostrador_sin_internet(hoy):
+    s.foto(hoy, AHORA, EQUIPO)
+    hoy.refresh_from_db()
+    a_tiempo = (hoy.id, crear_cuenta(1), hoy.codigo_mostrador, uuid4(), a_las(12, "17:00:30"))
+    assert anotar_en_mostrador(*a_tiempo).numero == 1
+    hoy.refresh_from_db()
+    tarde = (hoy.id, crear_cuenta(2), hoy.codigo_mostrador, uuid4(), a_las(12, "17:00:31"))
+    with pytest.raises(ErrorDeNegocio) as e:
+        anotar_en_mostrador(*tarde)
+    assert e.value.codigo == "consultorio_sin_internet"

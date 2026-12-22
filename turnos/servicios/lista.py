@@ -1,0 +1,211 @@
+"""La lista del día vista desde el equipo de la secretaria.
+
+El equipo anota aunque no haya internet y manda después lo que hizo. Acá se aplica en orden, sin
+repetir nada y respetando los números que ya le dijo a la gente.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, time
+from uuid import UUID
+
+from django.db import transaction
+from django.db.models import Count, Q
+from django.utils import timezone
+
+from turnos.dominio.confirmacion import estado_publico, lista_habilitada
+from turnos.errores import ErrorDeNegocio
+from turnos.models import Agenda, Cupo, Jornada, OperacionAplicada, Turno, en_argentina
+from turnos.servicios.jornadas import bloquear
+from turnos.servicios.turnos import activos, libres_fila, limpiar_nombre, mover
+
+
+@dataclass(frozen=True)
+class Operacion:
+    id: UUID
+    tipo: str
+    hecha_en: datetime
+    numero: int | None = None
+    nombre: str = ""
+    turno_id: str = ""
+
+
+@dataclass(frozen=True)
+class Resultado:
+    id: str
+    estado: str
+    numero: int | None = None
+    turno_id: int | None = None
+
+
+def _estado_turno(numero: int, actual: int) -> str:
+    return "paso" if numero < actual else "adentro" if numero == actual else "espera"
+
+
+def foto_sin_jornada(agenda: Agenda, ahora: datetime) -> dict:
+    hoy = timezone.localdate(ahora)
+    dias = (
+        Jornada.objects.filter(agenda=agenda, fecha__gte=hoy, no_atiende_en=None)
+        .annotate(dados=Count("turno", filter=Q(turno__cancelado_en=None)))
+        .order_by("fecha")[:8]
+    )
+    return {
+        "jornada_id": None,
+        "agenda_id": agenda.id,
+        "medico": agenda.medico_nombre,
+        "ahora": timezone.localtime(ahora).isoformat(),
+        "fecha": hoy.isoformat(),
+        "dias": [{"fecha": d.fecha.isoformat(), "turnos": d.dados} for d in dias],
+    }
+
+
+def foto(jornada: Jornada, ahora: datetime, equipo: UUID | None = None) -> dict:
+    confirmaciones = jornada.confirmaciones()
+    habilitada = lista_habilitada(jornada, confirmaciones, ahora)
+    es_hoy = timezone.localdate(ahora) == jornada.fecha
+    la_lleva = equipo is not None and jornada.equipo_lista == equipo
+    if la_lleva and es_hoy:
+        Jornada.objects.filter(pk=jornada.pk).update(lista_vista_en=ahora)
+    datos = foto_sin_jornada(jornada.agenda, ahora) | {
+        "jornada_id": jornada.id,
+        "fecha": jornada.fecha.isoformat(),
+        "hora_anotan": f"{jornada.hora_anotan:%H:%M}",
+        "hora_inicio": f"{jornada.hora_inicio:%H:%M}",
+        "habilitada": habilitada,
+        "estado": estado_publico(jornada, confirmaciones, ahora),
+        "numero_actual": jornada.numero_actual,
+        "llego_en": jornada.llego_en and timezone.localtime(jornada.llego_en).isoformat(),
+        "lleva": "este" if la_lleva else "otro" if jornada.equipo_lista else "nadie",
+        "codigo_mostrador": "",
+        "turnos": [],
+        "libres_fila": [],
+    }
+    if habilitada:
+        datos["turnos"] = [
+            {
+                "id": str(t.id),
+                "clave": str(t.clave_envio),
+                "numero": t.numero,
+                "nombre": t.nombre,
+                "origen": t.origen,
+                "estado": _estado_turno(t.numero, jornada.numero_actual),
+            }
+            for t in activos(jornada.id).order_by("cupo__numero")
+        ]
+        if not jornada.no_atiende_en:
+            datos["libres_fila"] = list(libres_fila(jornada, ahora).values_list("numero", flat=True))
+            if la_lleva and es_hoy:
+                datos["codigo_mostrador"] = jornada.codigo_mostrador
+    return datos
+
+
+def tomar_lista(jornada_id: int, equipo: UUID, forzar: bool, ahora: datetime) -> None:
+    with transaction.atomic():
+        jornada = bloquear(jornada_id)
+        if timezone.localdate(ahora) != jornada.fecha:
+            raise ErrorDeNegocio("no_es_hoy", "Solo se lleva la lista de hoy.")
+        if jornada.equipo_lista not in (None, equipo) and not forzar:
+            raise ErrorDeNegocio("lista_en_otro_equipo", "La lista está abierta en otro equipo.")
+        jornada.equipo_lista = equipo
+        jornada.lista_vista_en = ahora
+        jornada.save(update_fields=["equipo_lista", "lista_vista_en"])
+
+
+def _otro_lugar(jornada: Jornada, ahora: datetime) -> Cupo:
+    """El siguiente libre y, si no queda, uno más al final: a esa persona ya se le dijo que tiene turno."""
+    if cupo := libres_fila(jornada, ahora).first():
+        return cupo
+    ultimo = jornada.cupo_set.order_by("-numero").values_list("numero", flat=True).first() or 0
+    return Cupo.objects.create(jornada=jornada, numero=ultimo + 1, canal=Cupo.Canal.FILA)
+
+
+def _anotar(jornada: Jornada, op: Operacion, ahora: datetime) -> Resultado:
+    nombre = limpiar_nombre(op.nombre)
+    pedido = jornada.cupo_set.filter(numero=op.numero).first()
+    estado, cambio = "ok", {}
+    if jornada.no_atiende_en:
+        cupo = pedido or _otro_lugar(jornada, ahora)
+        estado = "dia_cancelado"
+        cambio = {"cancelado_en": ahora, "motivo": Turno.Motivo.NO_ATIENDE}
+    else:
+        ocupa = activos(jornada.id).filter(cupo=pedido).first() if pedido else None
+        if pedido is None or (ocupa and ocupa.origen != Turno.Origen.MOSTRADOR):
+            cupo = _otro_lugar(jornada, ahora)
+            estado = "cambio_numero"
+        else:
+            cupo = pedido
+            if ocupa:
+                ocupa.numero_anterior = ocupa.numero
+                ocupa.cupo = _otro_lugar(jornada, ahora)
+                ocupa.save(update_fields=["cupo", "numero_anterior"])
+    turno = Turno.objects.create(
+        jornada=jornada,
+        cupo=cupo,
+        origen=Turno.Origen.FILA,
+        nombre=nombre,
+        clave_envio=op.id,
+        creado_en=op.hecha_en,
+        **cambio,
+    )
+    return Resultado(str(op.id), estado, cupo.numero, turno.id)
+
+
+def _pasar_a(jornada: Jornada, op: Operacion, equipo: UUID) -> Resultado:
+    if op.numero != 0 and not jornada.cupo_set.filter(numero=op.numero).exists():
+        return Resultado(str(op.id), "rechazada")
+    es_viejo = (
+        jornada.equipo_lista != equipo
+        and jornada.ultimo_movimiento is not None
+        and op.hecha_en <= jornada.ultimo_movimiento
+    )
+    if not es_viejo:
+        mover(jornada, op.numero, op.hecha_en)
+    return Resultado(str(op.id), "ok", jornada.numero_actual)
+
+
+def _cancelar(jornada: Jornada, op: Operacion, ahora: datetime) -> Resultado:
+    turnos = Turno.objects.filter(jornada=jornada)
+    if op.turno_id.isdecimal() and len(op.turno_id) < 19:
+        turno = turnos.filter(pk=int(op.turno_id)).first()
+    else:
+        try:
+            turno = turnos.filter(clave_envio=UUID(op.turno_id)).first()
+        except ValueError:
+            turno = None
+    if turno is None:
+        return Resultado(str(op.id), "rechazada")
+    if turno.cancelado_en is None:
+        turno.cancelado_en = ahora
+        turno.motivo = Turno.Motivo.SECRETARIA
+        turno.save(update_fields=["cancelado_en", "motivo"])
+    return Resultado(str(op.id), "ok", turno_id=turno.id)
+
+
+def aplicar(jornada_id: int, equipo: UUID, operaciones: list[Operacion], ahora: datetime) -> list[Resultado]:
+    resultados = []
+    with transaction.atomic():
+        jornada = bloquear(jornada_id)
+        inicio_del_dia = en_argentina(jornada.fecha, time(0))
+        ya = OperacionAplicada.objects.filter(jornada=jornada).in_bulk([op.id for op in operaciones])
+        for op in operaciones:
+            if guardada := ya.get(op.id):
+                resultados.append(Resultado(**guardada.resultado))
+                continue
+            hecha_en = min(max(op.hecha_en, inicio_del_dia), ahora)
+            op = Operacion(op.id, op.tipo, hecha_en, op.numero, op.nombre, op.turno_id)
+            try:
+                if op.tipo == "anotar":
+                    r = _anotar(jornada, op, ahora)
+                elif op.tipo == "pasar_a":
+                    r = _pasar_a(jornada, op, equipo)
+                else:
+                    r = _cancelar(jornada, op, ahora)
+            except ErrorDeNegocio:
+                r = Resultado(str(op.id), "rechazada")
+            ya[op.id] = OperacionAplicada.objects.create(
+                id=op.id, jornada=jornada, resultado=vars(r), aplicada_en=ahora
+            )
+            resultados.append(r)
+        if jornada.equipo_lista == equipo:
+            jornada.lista_vista_en = ahora
+            jornada.save(update_fields=["lista_vista_en"])
+    return resultados
