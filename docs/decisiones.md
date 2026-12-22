@@ -26,6 +26,8 @@ Lo que no estaba definido en [qué es el MVP](2026-12-22-mvp.md) y hubo que reso
 - Si el médico atiende hoy, la pregunta por mañana aparece recién a las 18:00.
 - Con internet, la secretaria contesta si el doctor atiende antes de ver la lista. Sin internet, la lista se abre igual.
 - El médico no carga días ni cupos: lo hace la secretaria. Él confirma, mira su día y avisa si no atiende.
+- El médico puede no usar Eike. Si no tiene cuenta, o si la secretaria toca **Me encargo yo**, no le llega nada y contesta ella. Lo elige ella, no él, porque es para quien no quiere entrar.
+- Con todo delegado, si el médico contesta desde un link viejo, su respuesta vale. Y si la agenda no tiene secretaria, se le pregunta a él igual: alguien tiene que contestar.
 - Quien tiene un solo rol de trabajo entra directo a su pantalla. Si hay varias cuentas abiertas, alcanza con que una tenga el rol.
 - Los datos del ingreso quedan 10 minutos para corregirlos sin escribirlos de nuevo.
 - **No atiendo** se confirma en otra pantalla, que dice cuántos turnos se cancelan.

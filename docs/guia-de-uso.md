@@ -74,6 +74,9 @@ Así, cualquiera en ese wifi puede entrar con los datos inventados. Usalo en tu 
 - **Cambiar los cupos de un día:** tocar el día, cambiar los números y **Guardar cupos**. A quien ya tiene turno no se le cambia.
 - **Marcó un día de más:** tocarlo y borrarlo, si nadie sacó turno. El día de hoy no se borra: se avisa con **No atiende hoy**.
 
+- **Decir si atiende mañana:** tocar el día y contestar **Sí, atiende** o **No atiende**. También se puede desde el WhatsApp que le llega la noche anterior.
+- **El médico no quiere usar el celular:** abajo de todo, en **Quién confirma si atiende**, tocar **Me encargo yo**. Desde ahí no le llega ningún mensaje. Se deshace con **Preguntarle también al médico**.
+
 **La lista de hoy**
 
 - **Anotar:** escribir el nombre y Enter. El recuadro dice qué número le toca.
@@ -81,6 +84,7 @@ Así, cualquiera en ese wifi puede entrar con los datos inventados. Usalo en tu 
 - **Llamar:** **Siguiente**. Si se pasó, **Volver**.
 - **Sobran números:** **Pasar a la app**, elegir cuántos y **Guardar**. Cualquiera los puede sacar para hoy desde su casa. Para traerlos de vuelta: **Cambiar > Traer todos a la fila**. Hace falta internet.
 - **Ya no quedan números:** igual se puede escribir el nombre. Eike avisa que va al final y que el médico atiende a una persona más, y pregunta antes de sumarlo. También anda sin internet. Si en la app hay números sin sacar, ofrece darle uno de esos.
+- **¿Atiende mañana?:** si falta decirlo, la lista lo recuerda cuando entra la última persona, o a las 18:00. Así le pregunta antes de que se vaya.
 - **"cobrar"** marca a quien sacó turno por la app y todavía no pagó.
 - **Sin internet:** seguir igual. Tiene que haber abierto la lista ese día, con internet, al menos una vez. Si todavía no contestó si el doctor atiende, puede anotar lo mismo.
 - **Antes de salir:** si hay anotados sin enviar, Eike no deja salir hasta que vuelva internet y se envíen. Al salir, los nombres se borran de esa compu.
@@ -89,7 +93,9 @@ Así, cualquiera en ese wifi puede entrar con los datos inventados. Usalo en tu 
 
 ### Médico
 
-No carga nada: los días y los cupos los lleva la secretaria.
+No carga nada: los días y los cupos los lleva la secretaria. Y si prefiere solo atender, **puede no tocar Eike nunca**: ella toca **Me encargo yo** y también confirma por él. Ni siquiera hace falta que tenga cuenta.
+
+Si quiere participar:
 
 - **Confirmar:** la noche anterior y el mismo día le llega un WhatsApp con un link. Se contesta con un toque, sin ingresar.
 - **Si nadie confirma,** la página dice "Hoy no confirmó. Llamá antes de ir". Así la gente no viaja en vano.
@@ -108,7 +114,7 @@ Para sumar un consultorio, en este orden:
 
 1. **Consultorios > Agregar.** El `slug` es el final de la dirección: `san-martin` queda en `/c/san-martin`.
 2. **Agendas de médicos > Agregar.** Una por médico, con sus horarios y cupos de siempre.
-3. **Cuentas > Agregar**, para el médico y la secretaria. O que ingresen una vez a Eike y se crea sola.
+3. **Cuentas > Agregar**, para la secretaria. O que ingrese una vez a Eike y se crea sola. Para el médico, solo si quiere participar.
 4. **Miembros del equipo > Agregar.** Pide DNI **y** celular, para no darle la lista a la persona equivocada.
 
 El panel no muestra los turnos: para administrar no hace falta saber quién se atiende. En **Mensajes** se ve si los WhatsApp salieron y, si no, por qué.

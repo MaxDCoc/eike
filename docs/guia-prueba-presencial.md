@@ -5,7 +5,8 @@ Para imprimir. El pago es siempre en persona. **Si algo falla, manda el cuaderno
 ## Antes de ir
 
 - [ ] El médico y la secretaria aceptaron la prueba.
-- [ ] La secretaria marcó los días y los cupos, y los dos ya ingresaron una vez desde su equipo.
+- [ ] La secretaria ya ingresó una vez desde su equipo y marcó los días y los cupos.
+- [ ] Preguntarle al médico si quiere que le lleguen mensajes. Si no, la secretaria toca **Me encargo yo** en **Días y cupos**.
 - [ ] La secretaria abrió la lista **ese día con internet** al menos una vez. Sin eso, no abre si se corta.
 - [ ] El número de WhatsApp manda mensajes a un celular cualquiera.
 - [ ] El cuaderno está en el mostrador y se sigue usando los primeros días.
