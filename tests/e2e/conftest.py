@@ -160,3 +160,22 @@ def lista_para_sin_internet(p):
             return
         p.wait_for_timeout(50)
     raise AssertionError("La pantalla no quedó guardada")
+
+
+def quedaron_guardados(p, cuantos):
+    """Espera a que lo hecho sin internet esté escrito en el equipo. Tarda milésimas, y una prueba cierra antes."""
+    leer = """() => new Promise((si, no) => {
+        const abrir = indexedDB.open('eike')
+        abrir.onerror = no
+        abrir.onsuccess = () => {
+            const base = abrir.result
+            const pedido = base.transaction('pendientes').objectStore('pendientes').count()
+            pedido.onerror = no
+            pedido.onsuccess = () => { base.close(); si(pedido.result) }
+        }
+    })"""
+    for _ in range(100):
+        if (hay := p.evaluate(leer)) == cuantos:
+            return
+        p.wait_for_timeout(50)
+    raise AssertionError(f"Se esperaban {cuantos} guardados y hay {hay}")

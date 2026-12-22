@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.ayudas import crear_cuenta
-from tests.e2e.conftest import abrir_sesion, lista_para_sin_internet
+from tests.e2e.conftest import abrir_sesion, lista_para_sin_internet, quedaron_guardados
 from turnos.mensajeria import mensajeria
 from turnos.models import Jornada, Turno
 from turnos.servicios.mensajes import enviar_pendientes, programar_recordatorios
@@ -234,6 +234,7 @@ def test_los_diez_pasos(
     expect(page.get_by_text("3 sin enviar", exact=True)).to_be_visible()
     assert numeros(jueves) == [1]
     ruta = page.url
+    quedaron_guardados(page, 4)
     page.close()
     page = context.new_page()
     page.goto(ruta)

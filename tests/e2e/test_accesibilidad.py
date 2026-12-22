@@ -10,7 +10,7 @@ from django.conf import settings
 from playwright.sync_api import expect
 
 from tests.ayudas import a_las, crear_cuenta
-from tests.e2e.conftest import abrir_sesion, lista_para_sin_internet
+from tests.e2e.conftest import abrir_sesion, lista_para_sin_internet, quedaron_guardados
 from turnos.models import Turno
 from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.turnos import anotar_en_fila, mover, tomar_por_app
@@ -147,6 +147,7 @@ def test_la_lista_cuando_algo_anda_mal(
     page.keyboard.press("Enter")
     expect(page.get_by_text("1 sin enviar", exact=True)).to_be_visible()
     otra = context.new_page()
+    quedaron_guardados(page, 1)
     page.close()
     context.set_offline(False)
     otra.set_viewport_size({"width": ancho, "height": 760})

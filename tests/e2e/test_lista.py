@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.ayudas import a_las, crear_cuenta
-from tests.e2e.conftest import lista_para_sin_internet
+from tests.e2e.conftest import lista_para_sin_internet, quedaron_guardados
 from turnos.models import Turno
 from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.lista import tomar_lista
@@ -93,6 +93,7 @@ def test_un_corte_de_internet_no_pierde_ni_repite_nada(lista, context, jornada, 
 
     # Se cierra la página y se abre de nuevo, todavía sin internet.
     ruta = lista.url
+    quedaron_guardados(lista, 4)
     lista.close()
     otra = context.new_page()
     otra.goto(ruta)
@@ -346,6 +347,7 @@ def test_salir_desde_otra_pagina_espera_a_lo_que_falta_enviar(lista, base, conte
     context.set_offline(True)
     anotar(lista, "Ana")
     expect(lista.get_by_text("1 sin enviar", exact=True)).to_be_visible()
+    quedaron_guardados(lista, 1)
     lista.close()
     context.set_offline(False)
     otra = context.new_page()
