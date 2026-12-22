@@ -1,9 +1,9 @@
 {% extends "turnos/base.html" %}
-{% block titulo %}Mi calendario{% endblock %}
+{% block titulo %}Días y cupos{% endblock %}
 {% block contenido %}
 <section class="aparato recta"><div class="centro titulo-medico">
   <div><h1>{{ agenda.medico_nombre }}</h1><p class="suave">{{ agenda.consultorio.nombre }}</p></div>
-  {% include "turnos/_pestanas_medico.html" with cual="calendario" %}
+  {% include "turnos/_pestanas_secretaria.html" %}
 </div></section>
 <form class="centro calendario" method="post" action="{{ request.path }}?mes={{ mes }}" data-calendario>
   {% csrf_token %}
@@ -17,41 +17,54 @@
       <span class="dia-semana">lun</span><span class="dia-semana">mar</span><span class="dia-semana">mié</span><span class="dia-semana">jue</span><span class="dia-semana">vie</span><span class="dia-semana">sáb</span><span class="dia-semana">dom</span>
       {% for semana in semanas %}{% for d in semana %}
         {% if not d %}<span></span>
-        {% elif d.jornada %}<div class="dia marcado{% if d.pasado %} pasado{% endif %}{% if d.hoy %} hoy{% endif %}{% if d.jornada.no_atiende_en %} cancelado{% endif %}"><a class="casilla" href="?mes={{ mes }}&amp;dia={{ d.fecha|date:'Y-m-d' }}#detalle"{% if d.jornada == detalle %} aria-current="date"{% endif %}><span class="solo-lector">{{ d.nombre }}, {% if d.jornada.no_atiende_en %}no atendés{% elif d.dados == 1 %}1 turno dado{% else %}{{ d.dados }} turnos dados{% endif %}</span><span aria-hidden="true">{{ d.fecha.day }}</span>{% if d.dados %}<small aria-hidden="true">{{ d.dados }}</small>{% endif %}</a></div>
+        {% elif d.jornada %}<div class="dia marcado{% if d.pasado %} pasado{% endif %}{% if d.hoy %} hoy{% endif %}{% if d.jornada.no_atiende_en %} cancelado{% endif %}"><a class="casilla" href="?mes={{ mes }}&amp;dia={{ d.fecha|date:'Y-m-d' }}#detalle"{% if d.jornada == detalle.jornada %} aria-current="date"{% endif %}><span class="solo-lector">{{ d.nombre }}, {% if d.jornada.no_atiende_en %}no atiende{% elif d.dados == 1 %}1 turno dado{% else %}{{ d.dados }} turnos dados{% endif %}</span><span aria-hidden="true">{{ d.fecha.day }}</span>{% if d.dados %}<small aria-hidden="true">{{ d.dados }}</small>{% endif %}</a></div>
         {% elif d.pasado %}<div class="dia pasado"><span class="casilla">{{ d.fecha.day }}</span></div>
         {% else %}<div class="dia{% if d.hoy %} hoy{% endif %}"><input type="checkbox" name="fechas" value="{{ d.fecha|date:'Y-m-d' }}" aria-label="{{ d.nombre }}"{% if d.elegido %} checked{% endif %}><span class="casilla" aria-hidden="true">{{ d.fecha.day }}</span></div>
         {% endif %}
       {% endfor %}{% endfor %}
     </div>
-    <p class="referencias"><span><i></i>Atendés, con los turnos dados</span><span><i class="elegido"></i>Recién elegido</span><span><i class="rojo"></i>No atendés</span></p>
+    <p class="referencias"><span><i></i>Atiende, con los turnos dados</span><span><i class="elegido"></i>Recién elegido</span><span><i class="rojo"></i>No atiende</span></p>
   </section>
   <div class="pila-grande lado">
     {% if detalle %}
     <section class="hoja pila" id="detalle">
-      <h2>{{ detalle_dia }}</h2>
-      {% if detalle.no_atiende_en %}<p>Avisaste que no atendés.</p>
-      {% else %}<p>Empezás a las {{ detalle.hora_inicio|date:"H:i" }}. {% if detalle.dados == 1 %}Hay 1 turno dado{% else %}Hay {{ detalle.dados }} turnos dados{% endif %} de {{ detalle.cupo_set.count }}.</p>{% endif %}
-      {% if se_puede_borrar %}<button class="boton claro" form="borrar">Borrar este día</button>
-      {% elif se_puede_avisar %}<p class="suave">{% if detalle.dados %}Ya hay gente con turno: si{% else %}Si{% endif %} no vas a atender, avisá con No atiendo.</p>
-      <button class="boton rojo" form="no-atiendo" name="respuesta" value="no_atiende">No atiendo</button>{% endif %}
+      <h2>{{ detalle.dia }}</h2>
+      {% if detalle.jornada.no_atiende_en %}<p>Se avisó que no atiende.</p>
+      {% else %}<p>Empieza a las {{ detalle.jornada.hora_inicio|date:"H:i" }}. {% if detalle.reparto.dados == 0 %}Todavía nadie tiene turno.{% else %}Ya tienen turno {{ detalle.reparto.dados }}: {{ detalle.reparto.dados_app }} por la app y {{ detalle.reparto.dados_fila }} en la fila.{% endif %}</p>{% endif %}
+      {% if error_cupos %}<p class="aviso error" role="alert">{{ error_cupos }}</p>{% endif %}
+      {% if detalle.se_cambia %}
+      <div class="cupos pila" data-cupos>
+        <div class="tres">
+          {% include "turnos/_pasos.html" with id="total" name="total" rotulo="Cuántos atiende" min=detalle.minimo_total max=detalle.maximo value=detalle.total que="total" form="cupos" %}
+          {% include "turnos/_pasos.html" with id="app" name="app" rotulo="De esos, por la app" min=detalle.reparto.dados_app max=detalle.maximo value=detalle.app que="app" form="cupos" %}
+        </div>
+        <p class="reparto" data-reparto aria-live="polite"></p>
+        <p class="suave">{% if detalle.es_hoy %}Los que pases a la app son los últimos números: nadie de la fila pierde su lugar. Se pueden sacar hasta que los traigas de vuelta.{% elif detalle.la_app_cerro %}La app ya cerró para este día. Si le das números, vuelve a abrir.{% else %}A quien ya tiene turno no se le cambia el número. Lo que nadie saque por la app pasa solo a la fila la noche anterior.{% endif %}</p>
+        <button class="boton ancho" form="cupos" data-guardar>Guardar cupos</button>
+      </div>
+      {% endif %}
+      {% if detalle.se_borra %}<button class="boton claro" form="borrar">Borrar este día</button>
+      {% elif detalle.se_avisa %}<button class="boton rojo" form="no-atiende" name="respuesta" value="no_atiende">El médico no atiende{% if detalle.es_hoy %} hoy{% else %} ese día{% endif %}</button>{% endif %}
     </section>
     {% endif %}
-    <section class="hoja pila">
+    <section class="hoja pila" data-cupos>
       <h2>Marcar días de atención</h2>
       {% if error %}<p class="aviso error" role="alert">{{ error }}</p>{% endif %}
-      <p>Tocá en el calendario todos los días que atendés. Estos datos valen para los que elijas.</p>
+      <p>Tocá en el calendario todos los días que atiende. Estos datos valen para los que elijas.</p>
       <div class="tres">
-        <div class="campo"><label for="hora_inicio">Empezás a las</label><input id="hora_inicio" name="hora_inicio" type="time" value="{{ valores.hora_inicio }}" required></div>
-        <div class="campo"><label for="cupos_total">Cuántos atendés</label><input id="cupos_total" name="cupos_total" type="number" min="1" max="60" value="{{ valores.cupos_total }}" required></div>
-        <div class="campo"><label for="cupos_app">De esos, por la app</label><input id="cupos_app" name="cupos_app" type="number" min="0" max="60" value="{{ valores.cupos_app }}" required></div>
+        <div class="campo"><label for="hora_inicio">Empieza a las</label><input id="hora_inicio" name="hora_inicio" type="time" value="{{ valores.hora_inicio }}" required></div>
+        {% include "turnos/_pasos.html" with id="cupos_total" name="cupos_total" rotulo="Cuántos atiende" min=1 max=maximo value=valores.cupos_total que="total" form="" %}
+        {% include "turnos/_pasos.html" with id="cupos_app" name="cupos_app" rotulo="De esos, por la app" min=0 max=maximo value=valores.cupos_app que="app" form="" %}
       </div>
-      <p class="suave">Los demás quedan para la fila: siempre tiene que quedar al menos la mitad.</p>
+      <p class="reparto" data-reparto aria-live="polite"></p>
+      <p class="suave">Al menos la mitad queda siempre para la fila.</p>
       <button class="boton ancho" data-marcar>Marcar días</button>
     </section>
   </div>
 </form>
 {% if detalle %}
-<form id="borrar" method="post" action="{% url 'borrar_jornada' detalle.id %}" hidden>{% csrf_token %}</form>
-<form id="no-atiendo" method="post" action="{% url 'atiendo' detalle.id %}" hidden>{% csrf_token %}</form>
+<form id="cupos" method="post" action="{% url 'cupos' detalle.jornada.id %}#detalle" hidden>{% csrf_token %}</form>
+<form id="borrar" method="post" action="{% url 'borrar_jornada' detalle.jornada.id %}" hidden>{% csrf_token %}</form>
+<form id="no-atiende" method="post" action="{% url 'atiendo' detalle.jornada.id %}" hidden>{% csrf_token %}</form>
 {% endif %}
 {% endblock %}

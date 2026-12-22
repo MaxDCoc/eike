@@ -36,13 +36,13 @@ def pasos() -> list[dict]:
     lista = f"/agenda/{agenda.id}/lista"
     return [
         paso(
-            "El médico marca sus días",
-            "Tocá varios días del calendario, cambiá los cupos si querés y tocá Marcar.",
+            "La secretaria marca los días",
+            "Tocá varios días del calendario, cambiá los cupos si querés y tocá Marcar. Después tocá un día ya marcado: ahí se cambian sus cupos.",
             antes,
             time(10),
-            "medico",
+            "secretaria",
             f"/agenda/{agenda.id}/calendario",
-            "Entrar como médico",
+            "Entrar como secretaria",
         ),
         paso(
             "Rosa saca turno desde su casa",

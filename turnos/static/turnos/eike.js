@@ -143,6 +143,29 @@
     setTimeout(() => { n.hidden = false }, Number(n.dataset.apareceEn) * 1000)
   }
 
+  // --- Cupos: los botones de más y menos, y cómo queda repartido. ---
+  for (const caja of document.querySelectorAll('[data-cupos]')) {
+    const total = caja.querySelector('[data-total]'), app = caja.querySelector('[data-app]')
+    const decir = () => {
+      const t = Number(total.value), a = Number(app.value)
+      const bien = total.value !== '' && app.value !== '' && a <= t
+      caja.querySelector('[data-reparto]').textContent = bien ? `${t - a} para la fila y ${a} para la app` : ''
+      for (const campo of [total, app])
+        for (const boton of campo.parentElement.querySelectorAll('[data-paso]'))
+          boton.disabled = boton.dataset.paso < 0 ? Number(campo.value) <= Number(campo.min) : Number(campo.value) >= Number(campo.max)
+    }
+    caja.addEventListener('input', decir)
+    caja.addEventListener('click', (e) => {
+      const boton = e.target.closest('[data-paso]')
+      if (!boton) return
+      const campo = boton.parentElement.querySelector('input')
+      campo.value = Math.min(Math.max((Number(campo.value) || 0) + Number(boton.dataset.paso), campo.min), campo.max)
+      decir()
+    })
+    window.addEventListener('pageshow', decir)
+    decir()
+  }
+
   // --- Calendario: el botón dice cuántos días se van a marcar. ---
   const calendario = document.querySelector('[data-calendario]')
   if (calendario) {

@@ -31,9 +31,9 @@
               {% if forloop.first %}<p class="cabecera-menu">Trabajo</p>{% endif %}
               {% if m.rol == "secretaria" %}
                 <a href="{% url 'lista' m.agenda_id %}">Lista de hoy{% if sesion.equipo|length > 1 %}, {{ m.agenda.medico_nombre }}{% endif %}</a>
+                <a href="{% url 'calendario' m.agenda_id %}">Días y cupos{% if sesion.equipo|length > 1 %}, {{ m.agenda.medico_nombre }}{% endif %}</a>
               {% else %}
                 <a href="{% url 'medico_hoy' m.agenda_id %}">Mi día</a>
-                <a href="{% url 'calendario' m.agenda_id %}">Mi calendario</a>
               {% endif %}
               {% if forloop.last %}<hr>{% endif %}
             {% endfor %}

@@ -86,19 +86,19 @@ def crear_jornadas(agenda: Agenda, fechas: Iterable[date], **opciones) -> list[J
 
 
 def por_que_no_se_borra(jornada: Jornada, ahora: datetime) -> ErrorDeNegocio | None:
-    """Borrar es para un día marcado por error. Si alguien cuenta con ese día, se avisa con No atiendo."""
+    """Borrar es para un día marcado por error. Si alguien cuenta con ese día, se avisa que no atiende."""
     if jornada.fecha <= timezone.localdate(ahora):
         return ErrorDeNegocio(
-            "ya_empezo", "Ese día ya empezó y no se puede borrar. Si no vas a atender, marcá No atiendo."
+            "ya_empezo", "Ese día ya empezó y no se puede borrar. Si no va a atender, marcá que no atiende."
         )
     if jornada.turno_set.filter(cancelado_en__isnull=True).exists():
         return ErrorDeNegocio(
-            "tiene_turnos", "Ese día ya tiene turnos dados. Si no vas a atender, marcá No atiendo."
+            "tiene_turnos", "Ese día ya tiene turnos dados. Si no va a atender, marcá que no atiende."
         )
     if jornada.turno_set.filter(motivo=Turno.Motivo.NO_ATIENDE).exists():
         return ErrorDeNegocio(
             "tiene_avisos",
-            "Ese día queda en el calendario para que quienes tenían turno vean que no atendés.",
+            "Ese día queda en el calendario para que quienes tenían turno vean que no atiende.",
         )
     return None
 

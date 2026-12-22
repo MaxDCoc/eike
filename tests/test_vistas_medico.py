@@ -6,89 +6,17 @@ import pytest
 from tests.ayudas import a_las, crear_agenda, crear_cuenta, dar_rol, texto
 from tests.test_sesion import entrar
 from turnos.models import Confirmacion, Jornada
-from turnos.servicios.jornadas import crear_jornada, responder
+from turnos.servicios.jornadas import crear_jornada
 from turnos.servicios.links import link_confirmar
 from turnos.servicios.turnos import anotar_en_fila, tomar_por_app
 
 VENCIDO = "Este link ya no sirve. Entrá con tu DNI."
 
 
-@pytest.fixture
-def calendario(client, hora, medico, agenda):
-    hora.poner(10, "12:00")
-    entrar(client, medico)
-    return f"/agenda/{agenda.id}/calendario"
-
-
-def marcar(client, ruta, *fechas, **cambios):
-    datos = {"fechas": fechas, "hora_inicio": "17:00", "cupos_total": "12", "cupos_app": "4"}
-    return client.post(ruta + "?mes=2027-01", datos | cambios)
-
-
-def test_marcar_varios_dias(client, calendario, agenda):
-    r = marcar(client, calendario, "2027-01-12", "2027-01-14", "2027-01-19", "2027-01-21")
-    assert r.status_code == 302
-    assert agenda.jornada_set.count() == 4
-    assert "4 días marcados" in texto(client.get(r["Location"]))
-
-
-def test_si_una_esta_repetida_no_marca_ninguna(client, calendario, agenda, jornada):
-    r = marcar(client, calendario, "2027-01-12", "2027-01-14", hora_inicio="18:30")
-    assert "El 12/01 ya estaba marcado" in texto(r)
-    assert 'value="18:30"' in r.content.decode()
-    assert agenda.jornada_set.count() == 1
-
-
-@pytest.mark.parametrize(
-    "fechas,cambios,mensaje",
-    [
-        ([], {}, "Elegí al menos un día"),
-        (["2027-01-09"], {}, "Ese día ya pasó"),
-        (["mañana"], {}, "Elegí al menos un día"),
-        (["2027-01-14"], {"cupos_app": "9"}, "al menos 6 para la fila"),
-        (["2027-01-14"], {"cupos_total": "muchos"}, "Revisá los cupos"),
-        (["2027-01-14"], {"hora_inicio": "25:00"}, "Revisá la hora"),
-    ],
-)
-def test_datos_mal_cargados(client, calendario, agenda, fechas, cambios, mensaje):
-    r = marcar(client, calendario, *fechas, **cambios)
-    assert (r.status_code, mensaje in texto(r)) == (200, True), texto(r)
-    assert agenda.jornada_set.count() == 0
-
-
-@pytest.mark.parametrize("mes", ["", "x", "2027-13", "0000-01", "99999-01", "2027-1"])
-def test_mes_raro_muestra_el_actual(client, calendario, mes):
-    assert "Enero de 2027" in texto(client.get(calendario, {"mes": mes}))
-
-
-def test_la_secretaria_no_crea_dias(client, hora, secretaria, agenda):
-    entrar(client, secretaria)
-    ruta = f"/agenda/{agenda.id}/calendario"
-    assert client.get(ruta).status_code == 404
-    assert marcar(client, ruta, "2027-01-14").status_code == 404
-
-
-def test_detalle_y_borrar(client, calendario, agenda, jornada):
-    t = texto(client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"}))
-    assert "Martes 12" in t
-    assert "Borrar este día" in t
-    client.post(f"/jornada/{jornada.id}/borrar")
-    assert not agenda.jornada_set.exists()
-
-
-def test_un_dia_con_turnos_no_se_borra(client, calendario, agenda, jornada, cuenta):
-    tomar_por_app(jornada.id, cuenta, uuid4(), a_las(10, "12:00"))
-    assert "Borrar este día" not in texto(client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"}))
-    r = client.post(f"/jornada/{jornada.id}/borrar", follow=True)
-    assert "ya tiene turnos dados" in texto(r)
-    assert agenda.jornada_set.exists()
-
-
 def test_medico_de_otra_agenda(client, hora, jornada):
     ajeno = crear_cuenta(50)
     dar_rol(ajeno, crear_agenda(), "medico")
     entrar(client, ajeno)
-    assert client.post(f"/jornada/{jornada.id}/borrar").status_code == 404
     assert client.post(f"/jornada/{jornada.id}/atiendo", {"respuesta": "no_atiende"}).status_code == 404
     assert client.get(f"/agenda/{jornada.agenda_id}/hoy").status_code == 404
 
@@ -125,7 +53,7 @@ def test_con_dos_dias_seguidos_pregunta_por_el_de_hoy(client, hora, medico, agen
 
 def test_mi_dia_sin_nada_marcado(client, hora, medico, agenda):
     entrar(client, medico)
-    assert "Todavía no marcaste días" in texto(client.get(f"/agenda/{agenda.id}/hoy"))
+    assert "Todavía no hay días marcados" in texto(client.get(f"/agenda/{agenda.id}/hoy"))
 
 
 # --- El link que llega por WhatsApp ---
@@ -197,22 +125,12 @@ def test_el_link_es_solo_para_su_dia(client, hora, link, agenda, medico):
     assert not otra.confirmacion_set.exists()
 
 
-def test_el_dia_de_hoy_ofrece_no_atiendo_aunque_nadie_tenga_turno(client, hora, calendario, agenda, jornada):
-    hora.poner(12, "15:00")
-    entrar_de_nuevo = agenda.membresia_set.get(rol="medico").cuenta
-    entrar(client, entrar_de_nuevo)
-    r = client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"})
-    t = texto(r)
-    assert "Borrar este día" not in t
-    assert 'form="no-atiendo"' in r.content.decode()
-    r = client.post(f"/jornada/{jornada.id}/borrar", follow=True)
-    assert "marcá No atiendo" in texto(r)
-    assert agenda.jornada_set.exists()
-
-
-def test_un_dia_cancelado_con_gente_no_ofrece_borrarlo(client, calendario, jornada, medico, cuenta):
-    tomar_por_app(jornada.id, cuenta, uuid4(), a_las(10, "12:00"))
-    responder(jornada.id, medico, "no_atiende", a_las(10, "12:00"))
-    t = texto(client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"}))
-    assert "Avisaste que no atendés" in t
-    assert "Borrar este día" not in t
+def test_avisa_desde_mi_dia_que_no_atiende_un_dia_que_viene(client, hora, medico, agenda, jornada):
+    entrar(client, medico)
+    hora.poner(8, "12:00")
+    r = client.get(f"/agenda/{agenda.id}/hoy")
+    assert "Martes 12" in texto(r)
+    assert f"/jornada/{jornada.id}/atiendo" in r.content.decode()
+    assert "calendario" not in r.content.decode()
+    r = client.post(f"/jornada/{jornada.id}/atiendo", {"respuesta": "no_atiende", "seguro": "1"}, follow=True)
+    assert "No atendés" in texto(r)

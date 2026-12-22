@@ -19,9 +19,9 @@
       {% for m in sesion.equipo %}
         {% if m.rol == "secretaria" %}
         <a class="acceso" href="{% url 'lista' m.agenda_id %}"><strong>Lista de hoy</strong><span>{{ m.agenda.medico_nombre }}</span></a>
+        <a class="acceso" href="{% url 'calendario' m.agenda_id %}"><strong>Días y cupos</strong><span>{{ m.agenda.medico_nombre }}</span></a>
         {% else %}
         <a class="acceso" href="{% url 'medico_hoy' m.agenda_id %}"><strong>Mi día</strong><span>Confirmar y ver quién viene</span></a>
-        <a class="acceso" href="{% url 'calendario' m.agenda_id %}"><strong>Mi calendario</strong><span>Marcar los días que atendés</span></a>
         {% endif %}
       {% endfor %}
       <a class="acceso" href="{% url 'mis_turnos' %}"><strong>Mis turnos</strong><span>{{ sesion.activa.nombre_corto }}</span></a>

@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.urls import path
 
-from turnos.vistas import ingreso, medico, paciente, publica, secretaria
+from turnos.vistas import calendario, ingreso, medico, paciente, publica, secretaria
 
 urlpatterns = [
     # Sin ingresar
@@ -23,8 +23,9 @@ urlpatterns = [
     path("mis-turnos/<int:turno_id>/cancelar", paciente.cancelar_turno, name="cancelar_turno"),
     # Médico
     path("agenda/<int:agenda_id>/hoy", medico.hoy, name="medico_hoy"),
-    path("agenda/<int:agenda_id>/calendario", medico.calendario, name="calendario"),
-    path("jornada/<int:jornada_id>/borrar", medico.borrar, name="borrar_jornada"),
+    path("agenda/<int:agenda_id>/calendario", calendario.calendario, name="calendario"),
+    path("jornada/<int:jornada_id>/cupos", calendario.cupos, name="cupos"),
+    path("jornada/<int:jornada_id>/borrar", calendario.borrar, name="borrar_jornada"),
     path("jornada/<int:jornada_id>/atiendo", medico.atiendo, name="atiendo"),
     # Secretaria
     path("agenda/sw.js", secretaria.trabajador, name="trabajador"),

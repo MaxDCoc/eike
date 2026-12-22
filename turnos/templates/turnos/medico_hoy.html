@@ -3,7 +3,6 @@
 {% block contenido %}
 <section class="aparato"><div class="centro titulo-medico">
   <div><h1>{{ agenda.medico_nombre }}</h1><p class="suave">{{ agenda.consultorio.nombre }}</p></div>
-  {% include "turnos/_pestanas_medico.html" with cual="hoy" %}
 </div></section>
 <div class="centro cuerpo" id="dia-vivo" data-vivo hx-get="{{ request.path }}" hx-select="#dia-vivo" hx-swap="outerHTML" hx-trigger="every 20s, volvio" hx-headers='{"X-Actualizar":"1"}'>
   <div class="agenda">
@@ -21,8 +20,7 @@
             {% if proximas %}
             <h2>Hoy no atendés</h2><p>Tu próximo día es el {{ proximas.0.dia }}. Te vamos a preguntar la noche anterior.</p>
             {% else %}
-            <h2>Todavía no marcaste días</h2><p>Marcá en el calendario cuándo atendés, así la gente puede sacar turno.</p>
-            <a class="boton ancho" href="{% url 'calendario' agenda.id %}">Marcar días</a>
+            <h2>Todavía no hay días marcados</h2><p>Los días y los cupos los carga la secretaria. Cuando estén, acá vas a poder decir si atendés.</p>
             {% endif %}
           {% endfor %}
         </div>
@@ -46,7 +44,8 @@
       <section class="pila">
         <h2>Próximos días</h2>
         <ul class="proximas">
-          {% for p in proximas %}<li><a href="{% url 'calendario' agenda.id %}?mes={{ p.jornada.fecha|date:'Y-m' }}&amp;dia={{ p.jornada.fecha|date:'Y-m-d' }}">{{ p.dia|capfirst }}</a> <span class="suave">{% if p.jornada.no_atiende_en %}No atendés{% elif p.dados == 1 %}1 turno{% else %}{{ p.dados }} turnos{% endif %}</span></li>{% endfor %}
+          {% for p in proximas %}<li><div><strong>{{ p.dia|capfirst }}</strong> <span class="suave">{% if p.jornada.no_atiende_en %}No atendés{% elif p.dados == 0 %}Nadie sacó turno{% elif p.dados == 1 %}1 turno{% else %}{{ p.dados }} turnos{% endif %}</span></div>
+            {% if not p.jornada.no_atiende_en %}<form method="post" action="{% url 'atiendo' p.jornada.id %}">{% csrf_token %}<button class="boton chico claro" name="respuesta" value="no_atiende" aria-label="No atiendo el {{ p.dia }}">No atiendo</button></form>{% endif %}</li>{% endfor %}
         </ul>
       </section>
       {% endif %}

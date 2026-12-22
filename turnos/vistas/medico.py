@@ -1,9 +1,7 @@
-import calendar
-import re
-from datetime import date, time, timedelta
+from datetime import time
 
 from django.contrib import messages
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -11,17 +9,18 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from turnos import reloj
 from turnos.dominio.confirmacion import confirmada_por, ronda_de
-from turnos.dominio.fechas import MESES, dia_largo, dia_relativo
+from turnos.dominio.fechas import dia_largo, dia_relativo
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Jornada, Membresia
-from turnos.servicios.jornadas import borrar_jornada, crear_jornadas, por_que_no_se_borra, responder
+from turnos.servicios.jornadas import responder
 from turnos.servicios.links import leer_link
 from turnos.servicios.publico import contar
 from turnos.servicios.turnos import activos
 from turnos.sesion import con_rol
+from turnos.vistas.calendario import ruta_del_dia
 
-HASTA = timedelta(days=366)
 PREGUNTA_POR_MANANA = time(18)
+DIAS_A_LA_VISTA = 8
 
 
 # --- Mi día ---
@@ -95,7 +94,7 @@ def hoy(request, agenda_id):
     proximas = list(
         Jornada.objects.filter(agenda=request.agenda, fecha__gte=fecha)
         .select_related("agenda")
-        .order_by("fecha")[:4]
+        .order_by("fecha")[: DIAS_A_LA_VISTA + 1]
     )
     del_dia = proximas[0] if proximas and proximas[0].fecha == fecha else None
     datos = {
@@ -116,10 +115,12 @@ def hoy(request, agenda_id):
 
 
 @require_POST
-@con_rol("medico")
+@con_rol("medico", "secretaria")
 def atiendo(request, jornada_id):
+    """El médico, desde Mi día. La secretaria, desde el calendario, si él le avisó a ella."""
     jornada = Jornada.objects.select_related("agenda").get(pk=jornada_id)
-    volver = reverse("medico_hoy", args=[jornada.agenda_id])
+    es_medico = request.rol == Membresia.Rol.MEDICO
+    volver = reverse("medico_hoy", args=[jornada.agenda_id]) if es_medico else ruta_del_dia(jornada)
     return _contestar(request, jornada, request.cuenta, request.rol, volver)
 
 
@@ -141,128 +142,3 @@ def confirmar(request, token):
         "turnos/confirmar.html",
         {"p": _pregunta(jornada, ahora, membresia.rol), "agenda": jornada.agenda},
     )
-
-
-# --- Calendario ---
-
-
-def _leer_mes(valor: str, hoy: date) -> date:
-    if re.fullmatch(r"[0-9]{4}-[0-9]{2}", valor or ""):
-        try:
-            mes = date.fromisoformat(f"{valor}-01")
-        except ValueError:
-            return hoy.replace(day=1)
-        if abs(mes.year - hoy.year) <= 3:
-            return mes
-    return hoy.replace(day=1)
-
-
-def _leer_fecha(valor: str) -> date | None:
-    try:
-        return date.fromisoformat(valor)
-    except (ValueError, TypeError):
-        return None
-
-
-def _leer_formulario(post, hoy: date) -> tuple[list[date], dict]:
-    fechas = [f for f in map(_leer_fecha, post.getlist("fechas")) if f]
-    if not fechas:
-        raise ErrorDeNegocio("sin_fechas", "Elegí al menos un día en el calendario.")
-    if min(fechas) < hoy:
-        raise ErrorDeNegocio("dia_pasado", "Ese día ya pasó.")
-    if max(fechas) > hoy + HASTA:
-        raise ErrorDeNegocio("muy_lejos", "Elegí días de acá a un año.")
-    try:
-        hora = time.fromisoformat(post.get("hora_inicio", ""))
-    except ValueError:
-        raise ErrorDeNegocio("hora_invalida", "Revisá la hora en que empezás.") from None
-    cupos = [post.get("cupos_total", ""), post.get("cupos_app", "")]
-    if not all(re.fullmatch(r"[0-9]{1,3}", c) for c in cupos):
-        raise ErrorDeNegocio("cupos_invalidos", "Revisá los cupos: van en números.")
-    return fechas, {"hora_inicio": hora, "cupos_total": int(cupos[0]), "cupos_app": int(cupos[1])}
-
-
-def _semanas(mes: date, jornadas: dict, elegidas: list[str], ahora) -> list[list[dict | None]]:
-    hoy = timezone.localdate(ahora)
-    semanas = []
-    for semana in calendar.Calendar().monthdatescalendar(mes.year, mes.month):
-        fila = []
-        for d in semana:
-            j = jornadas.get(d)
-            fila.append(
-                None
-                if d.month != mes.month
-                else {
-                    "fecha": d,
-                    "nombre": dia_largo(d),
-                    "jornada": j,
-                    "dados": getattr(j, "dados", 0),
-                    "pasado": d < hoy,
-                    "hoy": d == hoy,
-                    "elegido": d.isoformat() in elegidas,
-                }
-            )
-        semanas.append(fila)
-    return semanas
-
-
-@never_cache
-@require_http_methods(["GET", "POST"])
-@con_rol("medico")
-def calendario(request, agenda_id):
-    agenda, ahora = request.agenda, reloj.ahora()
-    hoy = timezone.localdate(ahora)
-    mes = _leer_mes(request.GET.get("mes"), hoy)
-    ruta = f"{request.path}?mes={mes:%Y-%m}"
-    valores = {
-        "hora_inicio": f"{agenda.hora_inicio:%H:%M}",
-        "cupos_total": agenda.cupos_total,
-        "cupos_app": agenda.cupos_app,
-    }
-    error, elegidas = "", []
-    if request.method == "POST":
-        try:
-            fechas, opciones = _leer_formulario(request.POST, hoy)
-            creadas = crear_jornadas(agenda, fechas, **opciones)
-        except ErrorDeNegocio as e:
-            error, elegidas = e.mensaje, request.POST.getlist("fechas")
-            valores = {k: request.POST.get(k, "")[:10] for k in valores}
-        else:
-            n = len(creadas)
-            messages.success(request, "1 día marcado" if n == 1 else f"{n} días marcados")
-            return redirect(ruta)
-    siguiente = (mes + timedelta(days=32)).replace(day=1)
-    jornadas = {j.fecha: j for j in agenda.jornada_set.filter(fecha__gte=mes, fecha__lt=siguiente)}
-    for j in jornadas.values():
-        j.dados = activos(j.id).count()
-    detalle = jornadas.get(_leer_fecha(request.GET.get("dia")))
-    datos = {
-        "agenda": agenda,
-        "titulo_mes": f"{MESES[mes.month - 1].capitalize()} de {mes.year}",
-        "mes": f"{mes:%Y-%m}",
-        "anterior": f"{mes - timedelta(days=1):%Y-%m}",
-        "siguiente": f"{siguiente:%Y-%m}",
-        "semanas": _semanas(mes, jornadas, elegidas, ahora),
-        "valores": valores,
-        "error": error,
-        "minimo": agenda.minimo_para_la_fila(agenda.cupos_total),
-        "detalle": detalle,
-        "detalle_dia": dia_largo(detalle.fecha).capitalize() if detalle else "",
-        "se_puede_borrar": detalle is not None and por_que_no_se_borra(detalle, ahora) is None,
-        "se_puede_avisar": detalle is not None and detalle.fecha >= hoy and not detalle.no_atiende_en,
-    }
-    return render(request, "turnos/calendario.html", datos)
-
-
-@require_POST
-@con_rol("medico")
-def borrar(request, jornada_id):
-    jornada = get_object_or_404(Jornada, pk=jornada_id)
-    ruta = f"{reverse('calendario', args=[jornada.agenda_id])}?mes={jornada.fecha:%Y-%m}"
-    try:
-        borrar_jornada(jornada_id, reloj.ahora())
-    except ErrorDeNegocio as e:
-        messages.error(request, e.mensaje)
-        return redirect(f"{ruta}&dia={jornada.fecha.isoformat()}")
-    messages.success(request, f"Borraste el {dia_largo(jornada.fecha)}")
-    return redirect(ruta)
