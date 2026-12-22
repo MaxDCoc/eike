@@ -5,7 +5,7 @@ Para imprimir. El pago es siempre en persona. **Si algo falla, manda el cuaderno
 ## Antes de ir
 
 - [ ] El médico y la secretaria aceptaron la prueba.
-- [ ] El médico marcó sus días y los dos ya ingresaron una vez desde su equipo.
+- [ ] La secretaria marcó los días y los cupos, y los dos ya ingresaron una vez desde su equipo.
 - [ ] La secretaria abrió la lista **ese día con internet** al menos una vez. Sin eso, no abre si se corta.
 - [ ] El número de WhatsApp manda mensajes a un celular cualquiera.
 - [ ] El cuaderno está en el mostrador y se sigue usando los primeros días.
@@ -35,6 +35,8 @@ Una mamá o un abuelo sin celular: se ingresa con **su DNI** y el celular de qui
 | No le llega la clave | Revisar DNI y celular. Si sigue sin llegar, que la secretaria lo anote por nombre |
 | La lista pide ingresar de nuevo | Ingresar: lo anotado no se pierde |
 | Cambian de computadora | Abrir la lista en la nueva y tocar **Seguir acá** |
+| Llega alguien y no quedan números | Hablarlo con el médico. Si dice que sí, escribir el nombre igual y tocar **Sí, sumar**: va al final |
+| Sobran números | **Pasar a la app**. Para traerlos de vuelta, **Cambiar > Traer todos a la fila** |
 | El médico no viene | **Opciones > El doctor no atiende hoy**. Les avisa por WhatsApp a los de la app; a los de la fila, en persona |
 | No anda nada | Seguir con el cuaderno desde el último número |
 

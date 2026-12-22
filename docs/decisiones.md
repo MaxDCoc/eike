@@ -8,7 +8,11 @@ Lo que no estaba definido en [qué es el MVP](2026-12-22-mvp.md) y hubo que reso
 |---|---|---|
 | Si un número choca, se corre quien se anotó con la app | A quien está en la fila la secretaria ya se lo dijo en voz alta | A alguien le cambia el número. La pantalla se lo dice sola |
 | El día de hoy no se borra del calendario, se avisa con **No atiendo** | La secretaria ya puede tener gente anotada | Un día marcado por error queda como "No atiende" |
-| Un día ya marcado no cambia de hora ni de cupos | Simplifica. Sin turnos dados, se borra y se marca de nuevo | Con turnos dados no hay forma de cambiarlo, ni desde el panel |
+| Un día ya marcado cambia de cupos, pero no de hora | La gente ya sabe a qué hora ir | Con turnos dados hay que avisar que no atiende y marcar otro día |
+| Hasta el día anterior, al menos la mitad queda para la fila. El mismo día no hay mínimo | Ese día la secretaria ya ve cuánta gente hay en la fila | Podría pasar todo a la app y que llegue alguien a la puerta. Los trae de vuelta con un toque |
+| Los números que pasan a la app el mismo día son los últimos | Quien viene desde su casa necesita tiempo, y nadie de la fila pierde su lugar | |
+| Cuando entra la última persona anotada, la app deja de dar turnos para hoy | Si la secretaria se olvida de traerlos, alguien saldría de su casa y el médico ya se fue | Si el médico pensaba esperar, la secretaria anota a esa persona a mano |
+| Sumar a alguien sin números lo pone siempre al final | Nadie que ya tiene número se corre | Una urgencia se resuelve hablando, no en la app |
 | Hay un solo horario por médico y día | Alcanza para el primer consultorio | Mañana y tarde se cargan como dos agendas, y una persona podría sacar en las dos |
 | La página no dice si quedan números para la fila hoy | Hay que preguntar en la prueba si hace falta | Alguien puede ir y no conseguir |
 | Borrar una cuenta cancela los turnos que tenga por delante | Si no, queda un lugar tomado por nadie | La persona pierde esos turnos |
@@ -21,6 +25,7 @@ Lo que no estaba definido en [qué es el MVP](2026-12-22-mvp.md) y hubo que reso
 - El primer **Siguiente** del día cuenta como que el médico llegó y confirmó.
 - Si el médico atiende hoy, la pregunta por mañana aparece recién a las 18:00.
 - Con internet, la secretaria contesta si el doctor atiende antes de ver la lista. Sin internet, la lista se abre igual.
+- El médico no carga días ni cupos: lo hace la secretaria. Él confirma, mira su día y avisa si no atiende.
 - Quien tiene un solo rol de trabajo entra directo a su pantalla. Si hay varias cuentas abiertas, alcanza con que una tenga el rol.
 - Los datos del ingreso quedan 10 minutos para corregirlos sin escribirlos de nuevo.
 - **No atiendo** se confirma en otra pantalla, que dice cuántos turnos se cancelan.

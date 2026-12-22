@@ -8,8 +8,8 @@ Turnos y fila para consultorios chicos. La gente puede sacar un número desde su
 |---|---|---|
 | Cualquiera | Ve si hoy atiende y por qué número van, sin ingresar | `/c/nombre-del-consultorio` |
 | Paciente | Saca turno con DNI, celular y una clave por WhatsApp | `/ingresar`, `/mis-turnos` |
-| Secretaria | Anota la fila y llama al siguiente, **también sin internet** | `/agenda/N/lista` |
-| Médico | Marca sus días y confirma que atiende con un toque | `/agenda/N/hoy`, `/agenda/N/calendario` |
+| Secretaria | Marca los días y los cupos, anota la fila y llama al siguiente, **también sin internet** | `/agenda/N/lista`, `/agenda/N/calendario` |
+| Médico | Confirma que atiende con un toque y ve quién viene | `/agenda/N/hoy` |
 | Administrador | Carga consultorios, médicos y equipo | `/admin/` |
 
 ## Probarlo en esta compu
