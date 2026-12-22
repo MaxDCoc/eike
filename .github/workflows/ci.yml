@@ -1,0 +1,59 @@
+name: Pruebas
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: lista
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: lista/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  servidor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [servidor, navegador]
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: eike, POSTGRES_DB: eike, POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U eike" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://eike@127.0.0.1:5432/eike
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - run: uv sync --frozen
+      - if: matrix.parte == 'servidor'
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run python manage.py makemigrations --check --dry-run
+          uv run pytest --ignore=tests/e2e -n auto
+      - if: matrix.parte == 'navegador'
+        uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: lista/package-lock.json }
+      - if: matrix.parte == 'navegador'
+        run: |
+          (cd lista && npm ci --no-audit --no-fund && npm run build)
+          uv run playwright install --with-deps chromium
+          uv run pytest tests/e2e -n 2

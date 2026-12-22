@@ -8,7 +8,7 @@ import pytest
 from django.conf import settings
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.staticfiles import finders
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 
 from tests.ayudas import a_las
 from turnos import reloj, sesion
@@ -28,6 +28,14 @@ def pytest_collection_modifyitems(items):
 def lista_construida():
     if not finders.find("turnos/lista/lista.js"):
         pytest.fail("Falta construir la lista: en la carpeta lista/, npm run build")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def sin_archivos_subidos():
+    """Eike no recibe archivos. Sin esto, el servidor de pruebas busca cada dirección como si fuera un archivo
+    y en Windows falla con las que llevan dos puntos, como el link de confirmar."""
+    with override_settings(MEDIA_URL="/archivos-que-no-hay/"):
+        yield
 
 
 @pytest.fixture(scope="session")
@@ -53,11 +61,13 @@ def base(live_server):
     return live_server.url
 
 
-@pytest.fixture(autouse=True)
-def sin_errores_de_javascript(context):
-    """Cualquier error de JavaScript o de seguridad del navegador hace fallar la prueba."""
-    context.set_default_timeout(6_000)
-    vistos = []
+@pytest.fixture
+def errores_vistos():
+    return []
+
+
+def vigilar(contexto, vistos: list[str]):
+    contexto.set_default_timeout(6_000)
 
     def mirar(pagina):
         pagina.on("pageerror", lambda e: vistos.append(f"{pagina.url}: {e}"))
@@ -70,27 +80,51 @@ def sin_errores_de_javascript(context):
             ),
         )
 
-    context.on("page", mirar)
+    contexto.on("page", mirar)
+
+
+@pytest.fixture(autouse=True)
+def sin_errores_de_javascript(context, errores_vistos):
+    """Cualquier error de JavaScript o de seguridad del navegador hace fallar la prueba."""
+    vigilar(context, errores_vistos)
     yield
-    assert not vistos, "\n".join(vistos)
+    assert not errores_vistos, "\n".join(errores_vistos)
+
+
+@pytest.fixture
+def otro_equipo(browser, browser_context_args, errores_vistos):
+    """`otro_equipo()` es el navegador de otra persona: no comparte la sesión con nadie. Viene en tamaño celular."""
+    abiertos = []
+
+    def abrir(**cambios):
+        contexto = browser.new_context(
+            **(browser_context_args | {"viewport": {"width": 390, "height": 780}} | cambios)
+        )
+        abiertos.append(contexto)
+        vigilar(contexto, errores_vistos)
+        return contexto.new_page()
+
+    yield abrir
+    for contexto in abiertos:
+        contexto.close()
+
+
+def abrir_sesion(contexto, base, *cuentas):
+    pedido = RequestFactory().get("/")
+    pedido.session = SessionStore()
+    for cuenta in cuentas:
+        sesion.abrir(pedido, cuenta, reloj.ahora())
+    pedido.session.save()
+    contexto.add_cookies(
+        [{"name": settings.SESSION_COOKIE_NAME, "value": pedido.session.session_key, "url": base}]
+    )
+    return pedido.session
 
 
 @pytest.fixture
 def entrar(context, base):
     """`entrar(rosa, elena)` deja esas cuentas abiertas en el navegador, sin pasar por la clave."""
-
-    def abrir(*cuentas):
-        pedido = RequestFactory().get("/")
-        pedido.session = SessionStore()
-        for cuenta in cuentas:
-            sesion.abrir(pedido, cuenta, reloj.ahora())
-        pedido.session.save()
-        context.add_cookies(
-            [{"name": settings.SESSION_COOKIE_NAME, "value": pedido.session.session_key, "url": base}]
-        )
-        return pedido.session
-
-    return abrir
+    return lambda *cuentas: abrir_sesion(context, base, *cuentas)
 
 
 @pytest.fixture

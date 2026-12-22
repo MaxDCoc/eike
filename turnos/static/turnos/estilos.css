@@ -405,7 +405,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .dia > input:hover + .casilla { box-shadow: inset 0 0 0 2px var(--lila); }
 .dia > input:focus-visible + .casilla { outline: 3px solid var(--violeta); outline-offset: 2px; }
 .dia > input:checked + .casilla { background: var(--lima); box-shadow: inset 0 0 0 3px var(--violeta); transform: scale(0.94); }
-.dia.pasado > .casilla { background: none; color: #857ea6; font-weight: 400; }
+.dia.pasado > .casilla { background: none; color: #676089; font-weight: 400; }
 .dia.marcado > .casilla { background: var(--violeta); color: #fff; }
 .dia.marcado > a.casilla:hover { background: var(--violeta-vivo); }
 .dia.marcado.pasado > .casilla { background: #d5cfeb; color: var(--tinta); }

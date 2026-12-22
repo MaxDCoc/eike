@@ -21,7 +21,9 @@ COMPLETO = {
 
 
 def arrancar(*orden, **cambios):
-    entorno = {k: v for k, v in os.environ.items() if k not in COMPLETO} | COMPLETO | cambios
+    # La segunda la prenden las pruebas de navegador de este mismo proceso.
+    ajenas = {*COMPLETO, "DJANGO_ALLOW_ASYNC_UNSAFE"}
+    entorno = {k: v for k, v in os.environ.items() if k not in ajenas} | COMPLETO | cambios
     return subprocess.run(
         [sys.executable, "manage.py", *orden],
         cwd=settings.BASE_DIR,
