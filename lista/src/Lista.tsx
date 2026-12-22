@@ -3,6 +3,7 @@ import { proximoLibre, quienSigue } from './cola'
 import { conMovimiento, cuantos, decirDia, Dialogo, mayuscula, Numero } from './partes'
 import type { Estado, Lista as Modelo } from './sincronizar'
 import type { Aviso, Foto, TurnoFoto } from './tipos'
+import { avisarQueSale } from './salida'
 
 interface Props {
   lista: Modelo
@@ -26,6 +27,8 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
   const [error, setError] = useState('')
   const f = e.vista
   const sinRed = e.conexion === 'sin_internet' || e.conexion === 'falla'
+  // La pregunta espera a que haya internet. Anotar a la gente, no.
+  const abierta = f !== null && f.estado !== 'no_atiende' && (f.habilitada || sinRed)
 
   const responder = async (respuesta: 'atiende' | 'no_atiende' | 'no_se') => {
     setError('')
@@ -42,6 +45,7 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
     datos.set('csrfmiddlewaretoken', document.cookie.match(/csrftoken=([^;]+)/)?.[1] ?? '')
     datos.set('todas', '1')
     await fetch('/salir', { method: 'POST', body: datos, credentials: 'same-origin' }).catch(() => {})
+    avisarQueSale()
     location.href = '/'
   }
 
@@ -59,7 +63,7 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
         turno por la app les llega un WhatsApp. Avisales a quienes están en la fila.
       </Mensaje>
     )
-  } else if (f?.habilitada) {
+  } else if (f && abierta) {
     cuerpo = <Hoy lista={lista} e={e} f={f} nombre={nombre} setNombre={setNombre} />
   } else if (sinRed && !e.sinJornada) {
     cuerpo = (
@@ -94,7 +98,7 @@ export function Pantalla({ lista, medico, consultorio, marca, otras, prueba, otr
             <p className="cabecera-menu">{medico}</p>
             {otras.map((o) => <a key={o.id} href={`/agenda/${o.id}/lista`}>Cambiar a {o.medico}</a>)}
             <a href={consultorio}>Página del consultorio</a>
-            {f?.habilitada && f.estado !== 'no_atiende' && (
+            {abierta && (
               <button type="button" onClick={() => setDialogo('no_atiende')}>El doctor no atiende hoy</button>
             )}
             <hr />
@@ -190,6 +194,8 @@ function Conexion({ e }: { e: Estado }) {
 
 function Avisos({ e, lista }: { e: Estado; lista: Modelo }) {
   const cancelados = e.avisos.filter((a) => a.tipo === 'dia_cancelado')
+  const borrados = e.avisos.filter((a) => a.tipo === 'dia_borrado')
+  const sinRed = e.conexion === 'sin_internet' || e.conexion === 'falla'
   const listo = (avisos: Aviso[]) => avisos.forEach((a) => void lista.descartarAviso(a.id))
   const [tomando, setTomando] = useState(false)
   return (
@@ -202,7 +208,7 @@ function Avisos({ e, lista }: { e: Estado; lista: Modelo }) {
           </span>
         </p>
       )}
-      {e.vista?.habilitada && (e.conexion === 'sin_internet' || e.conexion === 'falla') && (
+      {e.vista && e.vista.estado !== 'no_atiende' && sinRed && (
         <p className="aviso entra sin-red">
           <span>
             {e.conexion === 'sin_internet' ? 'Sin internet. Seguí anotando: se envía solo cuando vuelva.' : 'El sistema no responde. Seguí anotando: se envía solo cuando vuelva.'}
@@ -228,14 +234,26 @@ function Avisos({ e, lista }: { e: Estado; lista: Modelo }) {
           <button type="button" className="boton chico rojo" onClick={() => listo(cancelados)}>Listo</button>
         </div>
       )}
-      {e.avisos.filter((a) => a.tipo !== 'dia_cancelado').map((a) => (
+      {borrados.length > 0 && (
+        <div className="aviso error entra con-boton">
+          <span>Este día ya no está en el calendario. Avisales a: <strong>{borrados.map((a) => a.nombre).join(', ')}</strong></span>
+          <button type="button" className="boton chico rojo" onClick={() => listo(borrados)}>Listo</button>
+        </div>
+      )}
+      {e.avisos.filter((a) => a.tipo !== 'dia_cancelado' && a.tipo !== 'dia_borrado').map((a) => (
         <div key={a.id} className="aviso error entra con-boton">
-          <strong>{a.tipo === 'cambio_numero' ? `${a.nombre} pasa del ${a.antes} al ${a.ahora}. Avisale.` : `No se pudo anotar a ${a.nombre}. Anotá el nombre de nuevo.`}</strong>
+          <strong>{queDecir(a)}</strong>
           <button type="button" className="boton chico rojo" onClick={() => listo([a])}>Listo</button>
         </div>
       ))}
     </div>
   )
+}
+
+function queDecir(a: Aviso): string {
+  if (a.tipo === 'cambio_numero') return `${a.nombre} pasa del ${a.antes} al ${a.ahora}. Avisale.`
+  if (a.tipo === 'ya_paso') return `${a.nombre} tiene el ${a.antes} y ya van por el ${a.ahora}. Fijate si entró.`
+  return `No se pudo anotar a ${a.nombre}. Anotá el nombre de nuevo.`
 }
 
 function Pregunta({ medico, escribiendo, responder, error, pedirNo }: {

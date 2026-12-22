@@ -136,11 +136,40 @@ def test_diez_por_celular_por_hora(claves, buzon):
     solicitar_clave(claves, "20000010", CEL, None, AHORA + timedelta(hours=1))
 
 
+def pedir_muchas(claves, cuantas, ip="10.0.0.1", ahora=AHORA, desde=0):
+    for n in range(desde, desde + cuantas):
+        solicitar_clave(claves, str(20_000_000 + n), f"3777 40{n:04d}", ip, ahora)
+
+
 def test_mismo_wifi(claves, buzon):
-    for n in range(100):
-        solicitar_clave(claves, str(20_000_000 + n), f"3777 40{n:04d}", "10.0.0.1", AHORA)
-    assert len(buzon.enviados) == 100
+    pedir_muchas(claves, 40)
+    assert len(buzon.enviados) == 40
     r = codigo(solicitar_clave, claves, "20000100", "3777 409999", "10.0.0.1", AHORA)
+    assert r == "espera_un_poco"
+    solicitar_clave(claves, "20000100", "3777 409999", "10.0.0.2", AHORA)
+
+
+def test_una_sola_conexion_no_gasta_las_claves_de_todos(claves, buzon, settings):
+    settings.CLAVES_POR_DIA = 200
+    pedir_muchas(claves, 40)
+    pedir_muchas(claves, 40, ahora=AHORA + timedelta(hours=2), desde=40)
+    tarde = AHORA + timedelta(hours=4)
+    args = (claves, "20000100", "3777 409999", "10.0.0.1")
+    assert codigo(solicitar_clave, *args, tarde) == "espera_un_poco"
+    solicitar_clave(*args, AHORA + timedelta(hours=25))
+
+
+def test_pedir_claves_para_un_celular_ajeno_no_le_traba_el_ingreso(claves, buzon, cuenta):
+    for n in range(10):
+        solicitar_clave(claves, str(20_000_000 + n), cuenta.celular, None, AHORA)
+    intento = solicitar_clave(claves, cuenta.dni, cuenta.celular, None, AHORA)
+    assert verificar_clave(claves, intento, buzon.clave, AHORA) == cuenta
+
+
+def test_una_misma_cuenta_tambien_tiene_limite(claves, buzon, cuenta):
+    for n in range(10):
+        solicitar_clave(claves, cuenta.dni, cuenta.celular, None, AHORA + timedelta(minutes=2 * n))
+    r = codigo(solicitar_clave, claves, cuenta.dni, cuenta.celular, None, AHORA + timedelta(minutes=30))
     assert r == "espera_un_poco"
 
 
@@ -178,10 +207,25 @@ def test_si_el_whatsapp_no_sale_se_avisa_y_se_puede_reintentar(claves, buzon):
     solicitar_clave(claves, "12345678", CEL, None, AHORA + timedelta(seconds=5))
 
 
-def test_tope_de_claves_por_dia(claves, buzon, settings):
-    settings.CLAVES_POR_DIA = 3
-    for n in range(3):
-        solicitar_clave(claves, str(20_000_000 + n), f"3777 40{n:04d}", f"10.0.0.{n}", AHORA)
-    r = codigo(solicitar_clave, claves, "20000100", "3777 409999", "10.0.0.9", AHORA)
+def test_tope_de_claves_por_dia(claves, buzon, settings, cuenta, secretaria):
+    """Los desconocidos usan hasta 3 de cada 5; el resto queda para quien ya tiene cuenta."""
+    settings.CLAVES_POR_DIA = 5
+    pedir_muchas(claves, 3, ip=None)
+    nuevo = (claves, "20000100", "3777 409999", None)
+    assert codigo(solicitar_clave, *nuevo, AHORA) == "espera_un_poco"
+    for minuto in (0, 2):
+        solicitar_clave(claves, cuenta.dni, cuenta.celular, None, AHORA + timedelta(minutes=minuto))
+    r = codigo(solicitar_clave, claves, cuenta.dni, cuenta.celular, None, AHORA + timedelta(minutes=4))
     assert r == "espera_un_poco"
-    solicitar_clave(claves, "20000100", "3777 409999", None, AHORA + timedelta(days=1))
+    # El consultorio entra siempre.
+    solicitar_clave(claves, secretaria.dni, secretaria.celular, None, AHORA + timedelta(minutes=5))
+    solicitar_clave(*nuevo, AHORA + timedelta(days=1))
+
+
+def test_lo_que_no_manda_nada_no_gasta_del_tope(claves, buzon, settings, cuenta):
+    settings.CLAVES_POR_DIA = 5
+    for n in range(5):
+        solicitar_clave(claves, cuenta.dni, f"3777 41{n:04d}", None, AHORA)
+    assert buzon.enviados == []
+    solicitar_clave(claves, "20000100", "3777 409999", None, AHORA)
+    assert len(buzon.enviados) == 1

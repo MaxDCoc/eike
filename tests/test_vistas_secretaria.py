@@ -37,6 +37,9 @@ def test_permisos(client, hora, rutas):
         for metodo, ruta in rutas:
             r = c.get(ruta) if metodo == "get" else enviar(c, ruta, {})
             assert r.status_code == 404, ruta
+            # La lista solo descarta lo que no puede enviar si esto lo dice Eike, y no un 404 del hosting.
+            if ruta != rutas[0][1]:
+                assert r.json()["codigo"] == "no_existe"
 
 
 def test_sin_ingresar_las_rutas_de_datos_dan_401(client, hora, rutas):

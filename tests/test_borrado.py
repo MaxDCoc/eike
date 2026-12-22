@@ -82,3 +82,12 @@ def test_si_ya_la_atendieron_hoy_el_numero_no_se_libera(jornada, cuenta):
     borrar_cuenta(cuenta, a_las(12, "18:00"))
     turno.refresh_from_db()
     assert (turno.nombre, turno.cancelado_en) == ("", None)
+
+
+def test_borrar_una_cuenta_borra_sus_whatsapp_salvo_que_otro_use_ese_celular(cuenta):
+    vecina = crear_cuenta(2, "Elena Paz", celular=cuenta.celular)
+    Mensaje.objects.create(tipo="no_atiende", celular=cuenta.celular, clave="a", creado_en=a_las(10, "10:00"))
+    borrar_cuenta(cuenta, a_las(11, "11:00"))
+    assert Mensaje.objects.count() == 1
+    borrar_cuenta(vecina, a_las(11, "11:01"))
+    assert Mensaje.objects.count() == 0

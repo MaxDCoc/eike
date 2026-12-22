@@ -32,7 +32,11 @@ class Dia:
     mes: str
     detalle: str
     se_puede_sacar: bool = False
-    lugar: Lugar | None = None
+    lugares: list[Lugar] = field(default_factory=list)
+
+    @property
+    def tengo(self) -> str:
+        return decir_numeros(self.lugares)
 
 
 @dataclass
@@ -46,6 +50,10 @@ class Hoy:
     llegada: str = ""
     lugares: list[Lugar] = field(default_factory=list)
     abierto: bool = False
+
+    @property
+    def tengo(self) -> str:
+        return decir_numeros(self.lugares)
 
 
 @dataclass
@@ -61,6 +69,14 @@ def _hora(momento: datetime) -> str:
 
 def contar(n: int, uno: str, varios: str) -> str:
     return f"{n} {uno if n == 1 else varios}"
+
+
+def decir_numeros(lugares: list[Lugar]) -> str:
+    """Los de este navegador que siguen en pie: "Sos el 3", o "Tenés el 3 y el 6" si son de la familia."""
+    numeros = [f"el {x.numero}" for x in lugares if not x.aviso]
+    if len(numeros) < 2:
+        return f"Sos {numeros[0]}" if numeros else ""
+    return f"Tenés {', '.join(numeros[:-1])} y {numeros[-1]}"
 
 
 def lugar_de(turno: Turno, jornada: Jornada, numero_recordado: int | None = None) -> Lugar:
@@ -120,7 +136,7 @@ def _hoy(jornada: Jornada | None, mios: list[Lugar], ahora: datetime) -> Hoy:
     return hoy
 
 
-def _dia(jornada: Jornada, lugar: Lugar | None, ahora: datetime) -> Dia:
+def _dia(jornada: Jornada, mios: list[Lugar], ahora: datetime) -> Dia:
     lugares: Disponibles = disponibles(jornada, ahora)
     abre, fecha = timezone.localtime(jornada.abre_app), jornada.fecha
     if jornada.no_atiende_en:
@@ -145,8 +161,8 @@ def _dia(jornada: Jornada, lugar: Lugar | None, ahora: datetime) -> Dia:
         DIAS[fecha.weekday()],
         MESES[fecha.month - 1],
         detalle,
-        se_puede_sacar=lugares.app > 0 and (lugar is None or lugar.aviso),
-        lugar=lugar,
+        se_puede_sacar=lugares.app > 0,
+        lugares=mios,
     )
 
 
@@ -164,5 +180,5 @@ def ver_agenda(agenda: Agenda, mios: list[tuple[Turno, int | None]], ahora: date
     return VistaAgenda(
         agenda,
         _hoy(de_hoy, por_jornada.get(de_hoy.id, []) if de_hoy else [], ahora),
-        [_dia(j, next(iter(por_jornada.get(j.id, [])), None), ahora) for j in siguientes],
+        [_dia(j, por_jornada.get(j.id, []), ahora) for j in siguientes],
     )

@@ -123,6 +123,8 @@ def con_rol(*roles: str, datos: bool = False):
                 .first()
             )
             if membresia is None:
+                if datos:
+                    return JsonResponse({"codigo": "no_existe", "mensaje": "Ese día no está."}, status=404)
                 raise Http404
             renovar(request, membresia.cuenta, ahora)
             request.cuenta = membresia.cuenta

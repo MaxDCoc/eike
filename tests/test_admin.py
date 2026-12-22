@@ -145,3 +145,19 @@ def test_cinco_contrasenas_mal_bloquean_el_panel(client, db):
     r = client.post("/admin/login/", {"username": "max", "password": "una-larga-inventada"})
     assert r.status_code == 429
     assert "15 minutos" in texto(r)
+
+
+def test_el_bloqueo_usa_la_misma_direccion_que_el_resto(client, db, settings):
+    settings.CABECERA_IP = "CF-Connecting-IP"
+    User.objects.create_superuser("max", password="una-larga-inventada")
+    for n in range(5):
+        r = client.post(
+            "/admin/login/",
+            {"username": "max", "password": "no-es"},
+            headers={"CF-Connecting-IP": "200.45.1.2", "X-Forwarded-For": f"8.8.8.{n}"},
+        )
+    assert r.status_code == 429
+    # Max, desde su casa, entra igual.
+    bien = {"username": "max", "password": "una-larga-inventada"}
+    r = client.post("/admin/login/", bien, headers={"CF-Connecting-IP": "200.45.9.9"})
+    assert r.status_code == 302

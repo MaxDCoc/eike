@@ -48,7 +48,7 @@ export type Operacion =
 
 export interface Resultado {
   id: string
-  estado: 'ok' | 'cambio_numero' | 'dia_cancelado' | 'rechazada'
+  estado: 'ok' | 'cambio_numero' | 'dia_cancelado' | 'rechazada' | 'ya_paso'
   numero?: number | null
 }
 
@@ -57,9 +57,10 @@ export interface Aviso {
   id: string
   agenda_id: number
   fecha: string
-  tipo: 'cambio_numero' | 'dia_cancelado' | 'rechazada'
+  tipo: 'cambio_numero' | 'dia_cancelado' | 'rechazada' | 'ya_paso' | 'dia_borrado'
   nombre: string
   antes: number
+  /** El número nuevo o, si el suyo ya pasó, por cuál van. */
   ahora: number | null
 }
 

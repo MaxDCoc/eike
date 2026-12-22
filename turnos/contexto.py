@@ -36,6 +36,11 @@ class Sesion:
             .order_by("agenda_id", "rol")
         )
 
+    @cached_property
+    def es_secretaria(self) -> bool:
+        """La cuenta que se cierra con Salir: si llevó la lista, en este equipo quedaron nombres."""
+        return any(m.cuenta_id == self.activa.id and m.rol == Membresia.Rol.SECRETARIA for m in self.equipo)
+
 
 def general(request):
     datos = {

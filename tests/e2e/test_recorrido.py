@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.ayudas import crear_cuenta
-from tests.e2e.conftest import abrir_sesion
+from tests.e2e.conftest import abrir_sesion, lista_para_sin_internet
 from turnos.mensajeria import mensajeria
 from turnos.models import Jornada, Turno
 from turnos.servicios.mensajes import enviar_pendientes, programar_recordatorios
@@ -223,13 +223,7 @@ def test_los_diez_pasos(
     esperan = esperan_en(page)
     expect(esperan).to_have_count(1, timeout=12_000)
     expect(page.locator("[data-codigo]")).not_to_have_text(codigo)
-    page.wait_for_function(
-        """async () => {
-            for (const n of await caches.keys())
-                if (await (await caches.open(n)).match(location.pathname)) return !!navigator.serviceWorker.controller
-            return false
-        }"""
-    )
+    lista_para_sin_internet(page)
     context.set_offline(True)
     for nombre in ("Irma", "Julio", "Karina"):
         page.get_by_label("Nombre", exact=True).fill(nombre)

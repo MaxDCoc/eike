@@ -66,12 +66,6 @@ def test_foto(hoy):
     assert (f["codigo_mostrador"], f["lleva"]) == (hoy.codigo_mostrador, "este")
 
 
-def test_sin_responder(jornada):
-    tomar_por_app(jornada.id, crear_cuenta(1), uuid4(), a_las(10, "12:00"))
-    f = s.foto(jornada, AHORA, EQUIPO)
-    assert (f["habilitada"], f["turnos"], f["libres_fila"], f["codigo_mostrador"]) == (False, [], [], "")
-
-
 def test_otro_equipo_ve_la_lista_sin_codigo(hoy):
     f = s.foto(hoy, AHORA, uuid4())
     assert (f["lleva"], f["codigo_mostrador"]) == ("otro", "")
@@ -222,3 +216,50 @@ def test_mostrador_sin_internet(hoy):
     with pytest.raises(ErrorDeNegocio) as e:
         anotar_en_mostrador(*tarde)
     assert e.value.codigo == "consultorio_sin_internet"
+
+
+def test_el_que_choca_no_corre_a_los_demas_del_mismo_envio(hoy):
+    aplicar(hoy, anotar(1, "Otra"), equipo=uuid4())
+    r = aplicar(hoy, anotar(1, "Ana"), anotar(2, "Beto"), anotar(3, "Ciro"), anotar(4, "Dora"))
+    assert [(x.estado, x.numero) for x in r] == [("cambio_numero", 5), ("ok", 2), ("ok", 3), ("ok", 4)]
+    assert activos() == {1: "Otra", 2: "Beto", 3: "Ciro", 4: "Dora", 5: "Ana"}
+
+
+def test_el_del_mostrador_se_corre_una_sola_vez(hoy):
+    t = en_mostrador(hoy)
+    aplicar(hoy, anotar(1, "Ana"), anotar(2, "Beto"))
+    t = Turno.objects.select_related("cupo").get(pk=t.pk)
+    assert (t.numero, t.numero_anterior) == (3, 1)
+
+
+def test_si_no_queda_lugar_el_numero_nuevo_no_pisa_a_otro_del_envio(hoy):
+    aplicar(hoy, *[anotar(n, f"V{n}") for n in range(1, 12)], equipo=uuid4())
+    r = aplicar(hoy, anotar(1, "Ana"), anotar(12, "Beto"))
+    assert [(x.estado, x.numero) for x in r] == [("cambio_numero", 13), ("ok", 12)]
+
+
+def test_avisa_si_la_fila_ya_paso_ese_numero_en_otro_equipo(hoy):
+    nuevo = uuid4()
+    s.tomar_lista(hoy.id, nuevo, True, AHORA)
+    aplicar(hoy, anotar(8, "Otra"), pasar(8, "18:30"), equipo=nuevo, ahora=a_las(12, "18:30"))
+    despues = a_las(12, "18:40")
+    r = aplicar(
+        hoy,
+        anotar(5, "Entró", "17:10"),
+        pasar(5, "17:20"),
+        anotar(6, "Espera", "17:30"),
+        anotar(9, "Sigue", "17:31"),
+        ahora=despues,
+    )
+    assert [(x.estado, x.numero) for x in r] == [("ok", 5), ("ok", 8), ("ya_paso", 6), ("ok", 9)]
+
+
+def test_sin_contestar_la_lista_viaja_igual_por_si_se_corta_internet(jornada):
+    tomar_por_app(jornada.id, crear_cuenta(1, "Luis Sosa"), uuid4(), a_las(10, "12:00"))
+    s.tomar_lista(jornada.id, EQUIPO, False, a_las(12, "15:00"))
+    jornada.refresh_from_db()
+    f = s.foto(jornada, a_las(12, "15:00"), EQUIPO)
+    assert (f["habilitada"], [t["nombre"] for t in f["turnos"]]) == (False, ["Luis Sosa"])
+    assert f["libres_fila"]
+    # El código no: mientras no se contesta, nadie se anota desde el mostrador.
+    assert f["codigo_mostrador"] == ""

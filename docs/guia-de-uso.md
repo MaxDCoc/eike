@@ -7,7 +7,7 @@ Todo lo de acá se puede probar hoy, en tu compu, con datos inventados. Nada sal
 1. En la carpeta `turnos-goya`, doble clic en **`iniciar.cmd`**.
 2. La primera vez tarda un par de minutos. Después, unos segundos.
 3. Se abre solo el **modo prueba** en `http://localhost:8000/dev/`.
-4. Para cerrarlo, `Ctrl + C` en la ventana negra.
+4. Para cerrarlo, `Ctrl + C` en la ventana negra. La base de datos queda prendida, sin molestar, hasta que apagues la compu.
 
 Si algo queda raro, abajo a la derecha del modo prueba está **Empezar de nuevo**: borra lo que hiciste y carga los datos inventados otra vez.
 
@@ -57,9 +57,11 @@ Así, cualquiera en ese wifi puede entrar con los datos inventados. Usalo en tu 
 - **Mirar no pide nada:** la página del consultorio dice si hoy atiende y por qué número van.
 - **Sacar turno:** elegir el día, poner DNI y celular, escribir la clave que llega por WhatsApp. La primera vez pide el nombre.
 - **La sesión dura 24 horas.** Después se vuelve a pedir una clave.
-- **Turno para un familiar:** en **Es para otra persona**, entrar con el DNI de esa persona y el mismo celular.
+- **Pidió la clave dos veces:** **Ya tengo la clave**, y escribir la última que llegó.
+- **Turno para un familiar:** en **Es para otra persona**, entrar con el DNI de esa persona y el mismo celular. Si ya tenés uno ese día, dice **Sacar para otra persona**.
 - **En la fila del consultorio:** **Estoy en el consultorio** y el código de 4 números que muestra la secretaria.
 - **Si no puede ir:** **Mis turnos > No puedo ir**. El número queda para otro.
+- **Si le cambia el número,** la pantalla se actualiza sola y lo dice. Pasa solo si la secretaria anotó a alguien con ese número al mismo tiempo.
 - **Se paga siempre en el consultorio.**
 
 ### Secretaria
@@ -68,7 +70,8 @@ Así, cualquiera en ese wifi puede entrar con los datos inventados. Usalo en tu 
 - **Se equivocó:** **Deshacer** al instante, o la **×** al lado del nombre.
 - **Llamar:** **Siguiente**. Si se pasó, **Volver**.
 - **"cobrar"** marca a quien sacó turno por la app y todavía no pagó.
-- **Sin internet:** seguir igual. Tiene que haber abierto la lista ese día, con internet, al menos una vez.
+- **Sin internet:** seguir igual. Tiene que haber abierto la lista ese día, con internet, al menos una vez. Si todavía no contestó si el doctor atiende, puede anotar lo mismo.
+- **Antes de salir:** si hay anotados sin enviar, Eike no deja salir hasta que vuelva internet y se envíen. Al salir, los nombres se borran de esa compu.
 - **Una compu a la vez:** si abre la lista en otra, toca **Seguir acá**.
 - **El médico no viene:** **Opciones > El doctor no atiende hoy**. A los de la app les avisa por WhatsApp; a los de la fila, hay que avisarles en persona.
 
@@ -78,6 +81,7 @@ Así, cualquiera en ese wifi puede entrar con los datos inventados. Usalo en tu 
 - **Confirmar:** la noche anterior y el mismo día le llega un WhatsApp con un link. Se contesta con un toque, sin ingresar.
 - **Si nadie confirma,** la página dice "Hoy no confirmó. Llamá antes de ir". Así la gente no viaja en vano.
 - **No atiendo:** pide confirmar y avisa a quienes sacaron turno por la app. No se puede deshacer.
+- **Marcó un día de más:** lo toca en el calendario y lo borra, si nadie sacó turno. El día de hoy no se borra: se avisa con **No atiendo**, porque la secretaria ya puede tener gente anotada.
 
 ### Vos, en el panel
 

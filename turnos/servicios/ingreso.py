@@ -21,7 +21,9 @@ CLAVE_DURA = timedelta(minutes=5)
 ERRORES_PERMITIDOS = 5
 ENTRE_PEDIDOS = timedelta(seconds=60)
 POR_CELULAR = 10
-POR_IP = 100
+# Un wifi de consultorio lo comparten muchos, pero ninguna conexión puede gastar las claves de todos.
+POR_CONEXION = 40
+POR_CONEXION_AL_DIA = 80
 PARA_CREAR_LA_CUENTA = timedelta(minutes=15)
 CUENTAS_POR_CELULAR = 5
 
@@ -41,13 +43,23 @@ def _comprobar_limites(dni: str, celular: str, ip: str | None, ahora: datetime) 
     # DNI y celular juntos: si fuera solo el DNI, cualquiera podría trabarle el ingreso a otro.
     if recientes.filter(dni=dni, celular=celular, creado_en__gt=ahora - ENTRE_PEDIDOS).exists():
         raise _espera("Ya te mandamos una clave. Esperá un minuto para pedir otra.")
-    if recientes.filter(celular=celular).count() >= POR_CELULAR:
+    cuenta = Cuenta.objects.filter(dni=dni, celular=celular).first()
+    # Quien ya tiene cuenta se cuenta aparte: si no, bastaría con pedir claves para su celular.
+    al_celular = recientes.filter(celular=celular)
+    if (al_celular.filter(dni=dni) if cuenta else al_celular).count() >= POR_CELULAR:
         raise _espera("Se pidieron muchas claves para ese celular. Probá en una hora.")
-    if ip and recientes.filter(ip=ip).count() >= POR_IP:
-        raise _espera("Se pidieron muchas claves desde esta conexión. Probá en una hora.")
-    # Cada clave cuesta plata: este tope corta un ataque que cambie de celular y de conexión.
-    del_dia = IntentoIngreso.objects.filter(creado_en__gt=ahora - timedelta(days=1)).count()
-    if del_dia >= settings.CLAVES_POR_DIA:
+    del_dia = IntentoIngreso.objects.filter(creado_en__gt=ahora - timedelta(days=1))
+    if ip and (
+        recientes.filter(ip=ip).count() >= POR_CONEXION
+        or del_dia.filter(ip=ip).count() >= POR_CONEXION_AL_DIA
+    ):
+        raise _espera("Se pidieron muchas claves desde esta conexión. Probá más tarde.")
+    # Cada clave cuesta plata: este tope corta un ataque que cambie de celular y de conexión. Los que no
+    # tienen cuenta no lo pueden llenar, y el equipo del consultorio entra siempre.
+    if cuenta and cuenta.membresia_set.exists():
+        return
+    tope = settings.CLAVES_POR_DIA if cuenta else settings.CLAVES_POR_DIA * 3 // 5
+    if del_dia.exclude(clave_hash="").count() >= tope:
         log.error("Se llegó al tope de claves por día")
         raise _espera("Hay muchos pedidos en este momento. Probá más tarde o anotate en el consultorio.")
 

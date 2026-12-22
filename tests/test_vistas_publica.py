@@ -126,7 +126,9 @@ def test_cuando_me_toca(client, hora, pagina, jornada, cuenta):
 def test_mi_turno_se_cancelo(client, hora, pagina, jornada, cuenta):
     turno = sacar(client, hora, jornada, cuenta)
     cancelar(turno.id, a_las(12, "10:00"), "secretaria")
-    assert "Tu turno se canceló" in pagina(12, "10:01")
+    t = pagina(12, "10:01")
+    assert "Tu turno se canceló" in t
+    assert "Estoy en el consultorio" in t
 
 
 def test_mi_numero_cambio(client, hora, pagina, jornada, cuenta):
@@ -182,3 +184,33 @@ def test_abrir_la_pagina_no_estira_la_sesion(client, hora, agenda, jornada, cuen
 def test_el_hosting_puede_preguntar_si_anda_por_su_red_interna(client):
     r = client.get("/salud", headers={"host": "10.0.0.7:8000"})
     assert (r.status_code, r.content) == (200, b"ok")
+
+
+def test_con_un_turno_se_puede_sacar_otro_para_un_familiar(client, hora, pagina, jornada, cuenta):
+    sacar(client, hora, jornada, cuenta)
+    t = pagina(10, "12:01")
+    assert "Sos el 3" in t
+    assert "Sacar para otra persona" in t
+    assert (
+        f"/jornada/{jornada.id}/turno" in client.get(f"/c/{jornada.agenda.consultorio.slug}").content.decode()
+    )
+    mama = crear_cuenta(2, "Elena Paz")
+    sacar(client, hora, jornada, mama)
+    t = pagina(10, "12:02")
+    assert "Tenés el 3 y el 6" in t
+
+
+def test_sin_lugares_no_ofrece_sacar_para_otra_persona(client, hora, pagina, jornada, cuenta):
+    sacar(client, hora, jornada, cuenta)
+    for n in range(2, 5):
+        tomar_por_app(jornada.id, crear_cuenta(n), uuid4(), a_las(10, "12:00"))
+    t = pagina(10, "12:01")
+    assert "Sos el 3" in t
+    assert "Sacar para otra persona" not in t
+
+
+def test_en_el_consultorio_se_puede_anotar_a_otra_persona(client, hora, pagina, jornada, cuenta):
+    sacar(client, hora, jornada, cuenta)
+    t = pagina(12, "16:10")
+    assert "Anotar a otra persona" in t
+    assert "Estoy en el consultorio" not in t

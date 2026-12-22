@@ -15,13 +15,14 @@ class Servidor {
   }
   recibidas: string[] = []
   falla: null | 'sin_red' | 'corta_al_responder' | number = null
+  codigo = 'x'
   forzados: boolean[] = []
   resultado: (op: Operacion) => Partial<Resultado> = () => ({})
 
   private revisar(etapa: 'antes' | 'despues') {
     if (this.falla === 'sin_red' && etapa === 'antes') throw new TypeError('Failed to fetch')
     if (this.falla === 'corta_al_responder' && etapa === 'despues') throw new TypeError('Failed to fetch')
-    if (typeof this.falla === 'number' && etapa === 'antes') throw new ErrorDeApi(this.falla, 'x', 'x')
+    if (typeof this.falla === 'number' && etapa === 'antes') throw new ErrorDeApi(this.falla, this.codigo, 'x')
   }
   api: Api = {
     foto: async () => {
@@ -57,14 +58,16 @@ let servidor: Servidor
 let almacen: Almacen
 let base = 0
 
-async function abrir(hoy = '2027-01-12') {
+async function abrir(hoy = '2027-01-12', agenda = 1) {
   servidor.foto.ahora = `${hoy}T17:00:00-03:00`
-  const lista = new Lista(1, servidor.api, almacen)
+  const lista = new Lista(agenda, servidor.api, almacen)
   await lista.cargar()
   return lista
 }
 
 beforeEach(() => {
+  // Si no se suelta el anterior, el reloj sigue en la hora que dejó la última prueba.
+  vi.useRealTimers()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: new Date('2027-01-12T17:00:00-03:00') })
   servidor = new Servidor()
   almacen = new Almacen(`prueba-${++base}`)
@@ -170,6 +173,18 @@ describe('lo que la secretaria tiene que avisar', () => {
     expect(lista.estado.avisos).toEqual([])
   })
 
+  it('si la fila ya pasó ese número en otro equipo, dice por cuál van', async () => {
+    const lista = await abrir()
+    await lista.sincronizar()
+    servidor.falla = 'sin_red'
+    await lista.anotar('Juan M.')
+    servidor.falla = null
+    servidor.foto.numero_actual = 8
+    servidor.resultado = () => ({ estado: 'ya_paso', numero: 1 })
+    await lista.sincronizar()
+    expect(lista.estado.avisos).toMatchObject([{ tipo: 'ya_paso', nombre: 'Juan M.', antes: 1, ahora: 8 }])
+  })
+
   it('no avisa por algo que ella misma canceló en el mismo envío', async () => {
     const lista = await abrir()
     await lista.sincronizar()
@@ -211,9 +226,100 @@ describe('fin del día', () => {
     expect(servidor.foto.turnos.map((t) => t.nombre)).toEqual(['Ana'])
     expect(hoy.estado.sinEnviar).toBe(0)
   })
+
+  it('si quedó abierta toda la noche sin internet, no anota gente en el día de ayer', async () => {
+    const lista = await abrir()
+    await lista.sincronizar()
+    servidor.falla = 'sin_red'
+    await lista.anotar('Ana')
+    vi.setSystemTime(new Date('2027-01-13T09:00:00-03:00'))
+    expect(await lista.anotar('Beto')).toBe('sin_lugar')
+    await lista.siguiente()
+    expect(lista.estado).toMatchObject({ vista: null, sinEnviar: 1 })
+    expect(await almacen.pendientes(1)).toHaveLength(1)
+    expect(await almacen.foto(1)).toBeUndefined()
+  })
+
+  it('la lista de ayer se va sola de la pantalla aunque nadie toque nada', async () => {
+    const lista = await abrir()
+    await lista.sincronizar()
+    servidor.falla = 'sin_red'
+    vi.setSystemTime(new Date('2027-01-13T00:01:00-03:00'))
+    await lista.sincronizar()
+    expect(lista.estado).toMatchObject({ vista: null, conexion: 'sin_internet' })
+  })
+
+  it('si ayer no era día de atención, hoy sin internet no asegura lo mismo', async () => {
+    const lista = await abrir()
+    servidor.api.foto = async () => ({
+      jornada_id: null, agenda_id: 1, medico: '', ahora: '2027-01-12T17:00:00-03:00', fecha: '2027-01-12', dias: [],
+    })
+    await lista.sincronizar()
+    expect(lista.estado.sinJornada).not.toBeNull()
+    servidor.api.foto = async () => { throw new TypeError('Failed to fetch') }
+    vi.setSystemTime(new Date('2027-01-13T09:00:00-03:00'))
+    await lista.sincronizar()
+    expect(lista.estado.sinJornada).toBeNull()
+  })
+})
+
+describe('cuando el día ya no existe', () => {
+  it('avisa a quiénes había anotado y la lista sigue andando', async () => {
+    const lista = await abrir()
+    await lista.sincronizar()
+    servidor.falla = 'sin_red'
+    await lista.anotar('Ana')
+    await lista.anotar('Beto')
+    await lista.cancelar(lista.estado.vista!.turnos[1]!)
+    await lista.siguiente()
+    servidor.falla = 404
+    servidor.codigo = 'no_existe'
+    const foto = servidor.api.foto
+    servidor.api.foto = async () => structuredClone({ ...servidor.foto, jornada_id: 2 })
+    await lista.sincronizar()
+    expect(lista.estado).toMatchObject({ conexion: 'bien', sinEnviar: 0, hayPendientes: false })
+    expect(lista.estado.avisos).toMatchObject([{ tipo: 'dia_borrado', nombre: 'Ana', antes: 1 }])
+    expect(await almacen.pendientes(1)).toEqual([])
+    servidor.api.foto = foto
+  })
+
+  it('un 404 que no es de Eike no borra nada', async () => {
+    const lista = await abrir()
+    await lista.sincronizar()
+    servidor.falla = 404
+    servidor.codigo = ''
+    await lista.anotar('Ana')
+    await lista.sincronizar()
+    expect(lista.estado).toMatchObject({ conexion: 'falla', sinEnviar: 1, avisos: [] })
+  })
+
+  it('si le sacaron el rol, pide ingresar de nuevo', async () => {
+    const lista = await abrir()
+    servidor.falla = 404
+    servidor.codigo = 'no_existe'
+    await lista.sincronizar()
+    expect(lista.estado.conexion).toBe('sesion_vencida')
+  })
 })
 
 describe('salir', () => {
+  it('borra los nombres de todos los médicos y espera a que no quede nada sin enviar', async () => {
+    const uno = await abrir()
+    const dos = await abrir('2027-01-12', 2)
+    await uno.sincronizar()
+    servidor.foto.turnos.push({ id: 's3', clave: 'app', numero: 3, nombre: 'Zulema', origen: 'app', estado: 'espera' })
+    await dos.sincronizar()
+    servidor.falla = 'sin_red'
+    await dos.anotar('Ana')
+    expect(await uno.olvidarTodo()).toBe(false)
+    servidor.falla = null
+    await dos.sincronizar()
+    expect(await uno.olvidarTodo()).toBe(true)
+    const queda = JSON.stringify(await almacen.todo())
+    expect(queda).not.toContain('Ana')
+    expect(queda).not.toContain('Zulema')
+  })
+
   it('no deja salir con anotados sin enviar', async () => {
     const lista = await abrir()
     await lista.sincronizar()

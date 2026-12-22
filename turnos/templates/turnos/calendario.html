@@ -32,7 +32,7 @@
       {% if detalle.no_atiende_en %}<p>Avisaste que no atendés.</p>
       {% else %}<p>Empezás a las {{ detalle.hora_inicio|date:"H:i" }}. {% if detalle.dados == 1 %}Hay 1 turno dado{% else %}Hay {{ detalle.dados }} turnos dados{% endif %} de {{ detalle.cupo_set.count }}.</p>{% endif %}
       {% if se_puede_borrar %}<button class="boton claro" form="borrar">Borrar este día</button>
-      {% elif detalle.dados and not detalle.no_atiende_en %}<p class="suave">Ya hay gente con turno: si no vas a atender, avisá con No atiendo.</p>
+      {% elif se_puede_avisar %}<p class="suave">{% if detalle.dados %}Ya hay gente con turno: si{% else %}Si{% endif %} no vas a atender, avisá con No atiendo.</p>
       <button class="boton rojo" form="no-atiendo" name="respuesta" value="no_atiende">No atiendo</button>{% endif %}
     </section>
     {% endif %}

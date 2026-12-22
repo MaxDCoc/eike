@@ -6,7 +6,7 @@ import pytest
 from tests.ayudas import a_las, crear_agenda, crear_cuenta, dar_rol, texto
 from tests.test_sesion import entrar
 from turnos.models import Confirmacion, Jornada
-from turnos.servicios.jornadas import crear_jornada
+from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.links import link_confirmar
 from turnos.servicios.turnos import anotar_en_fila, tomar_por_app
 
@@ -195,3 +195,24 @@ def test_el_link_es_solo_para_su_dia(client, hora, link, agenda, medico):
     otra = crear_jornada(agenda, date(2027, 1, 13))
     client.post(link, {"respuesta": "atiende", "jornada_id": otra.id})
     assert not otra.confirmacion_set.exists()
+
+
+def test_el_dia_de_hoy_ofrece_no_atiendo_aunque_nadie_tenga_turno(client, hora, calendario, agenda, jornada):
+    hora.poner(12, "15:00")
+    entrar_de_nuevo = agenda.membresia_set.get(rol="medico").cuenta
+    entrar(client, entrar_de_nuevo)
+    r = client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"})
+    t = texto(r)
+    assert "Borrar este día" not in t
+    assert 'form="no-atiendo"' in r.content.decode()
+    r = client.post(f"/jornada/{jornada.id}/borrar", follow=True)
+    assert "marcá No atiendo" in texto(r)
+    assert agenda.jornada_set.exists()
+
+
+def test_un_dia_cancelado_con_gente_no_ofrece_borrarlo(client, calendario, jornada, medico, cuenta):
+    tomar_por_app(jornada.id, cuenta, uuid4(), a_las(10, "12:00"))
+    responder(jornada.id, medico, "no_atiende", a_las(10, "12:00"))
+    t = texto(client.get(calendario, {"mes": "2027-01", "dia": "2027-01-12"}))
+    assert "Avisaste que no atendés" in t
+    assert "Borrar este día" not in t

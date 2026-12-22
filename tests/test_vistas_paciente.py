@@ -226,3 +226,39 @@ def test_salir_por_get_no_hace_nada(client, cuenta):
     entrar(client, cuenta)
     assert client.get("/salir").status_code == 405
     assert client.get("/mis-turnos").status_code == 200
+
+
+VIVO = {"X-Actualizar": "1", "HX-Request": "true"}
+
+
+def test_la_pantalla_del_numero_se_actualiza_si_cambia(client, hora, abierto, cuenta):
+    entrar(client, cuenta)
+    r = mostrador(client, abierto, cuenta, abierto.codigo_mostrador)
+    ruta = r.request["PATH_INFO"]
+    assert f'hx-get="{ruta}"' in r.content.decode()
+    turno = abierto.turno_set.get()
+    turno.numero_anterior, turno.cupo = 1, abierto.cupo_set.get(numero=2)
+    turno.save()
+    t = texto(client.get(ruta, headers=VIVO))
+    assert "Ahora sos el número 2" in t
+    assert "Tu número cambió: antes eras el 1" in t
+
+
+@pytest.mark.parametrize("motivo", ["cancelado", "sesion"])
+def test_una_actualizacion_nunca_deja_la_pantalla_en_blanco(client, hora, jornada, cuenta, motivo):
+    turno = sacar(client, hora, jornada, cuenta)
+    if motivo == "cancelado":
+        cancelar(turno.id, EL_10, "secretaria")
+        ruta, destino = f"/turno/{turno.id}/listo", "/mis-turnos"
+    else:
+        hora.poner(12, "12:00")
+        ruta, destino = "/mis-turnos", "/ingresar?volver=/mis-turnos"
+    r = client.get(ruta, headers=VIVO)
+    assert (r.status_code, r.content, r.get("HX-Redirect")) == (204, b"", destino)
+
+
+def test_solo_quien_es_secretaria_revisa_la_lista_al_salir(client, cuenta, secretaria):
+    entrar(client, cuenta)
+    assert "data-salir-de-la-lista" not in client.get("/mis-turnos").content.decode()
+    entrar(client, secretaria)
+    assert "data-salir-de-la-lista" in client.get("/mis-turnos").content.decode()

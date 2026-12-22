@@ -123,7 +123,7 @@ main:focus { outline: none; }
 
 .aparato { background: var(--violeta); color: #fff; margin-top: -1px; }
 .aparato h1 + p { margin-top: 0.5rem; }
-a[href^="tel:"] { white-space: nowrap; }
+a[href^="tel:"]:not(.boton), .junto { white-space: nowrap; }
 .aparato .suave { color: #d9d3f0; }
 .aparato a { color: #fff; }
 .aparato > .centro { padding-block: 1.3rem 3.6rem; }
@@ -303,6 +303,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .almanaque span { font-size: 0.78rem; color: var(--tinta-suave); }
 .fecha strong { display: block; font-weight: 600; }
 .fecha small { font-size: 0.9rem; color: var(--tinta-suave); display: block; line-height: 1.35; }
+.fecha .otro { display: inline-block; padding: 0.35rem 0; font-size: 0.95rem; font-weight: 600; }
 @media (max-width: 27rem) {
   .ancho-medio { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .marca img { height: 1.9rem; }
@@ -369,7 +370,7 @@ a[href^="tel:"] { white-space: nowrap; }
 }
 .ticket.apagado { filter: none; }
 .ticket.apagado .ticket-cuerpo, .ticket.apagado .ticket-talon, .ticket.apagado::after { background: #f9f8fd; }
-.ticket.apagado .numero { color: var(--lila); text-decoration: line-through; text-decoration-thickness: 0.06em; }
+.ticket.apagado .numero { color: #8277ad; text-decoration: line-through; text-decoration-thickness: 0.06em; }
 
 .pestanas { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 0.3rem; margin: -0.3rem; }
 .pestana {
@@ -411,7 +412,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .dia.marcado.pasado > .casilla { background: #d5cfeb; color: var(--tinta); }
 .dia.cancelado > .casilla { background: var(--rojo-claro); color: var(--rojo); text-decoration: line-through; }
 .dia.hoy > .casilla::before {
-  content: ""; position: absolute; top: 0.35rem; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--lima); box-shadow: 0 0 0 2px var(--violeta);
+  content: ""; position: absolute; top: 0.4rem; right: 0.4rem; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--lima); box-shadow: 0 0 0 2px var(--violeta);
 }
 .mes-titulo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .flecha {
@@ -473,6 +474,8 @@ dialog {
   width: min(28rem, calc(100vw - 2rem)); padding: 1.6rem; border: 0; border-radius: 1.2rem; color: var(--tinta); background: var(--papel);
   box-shadow: 0 1.5rem 4rem rgb(41 27 99 / 0.4);
 }
+dialog > * + * { margin-top: 0.8rem; }
+dialog > .acciones { margin-top: 1.4rem; }
 dialog[open] { animation: aparecer 0.22s var(--sale); }
 dialog::backdrop { background: rgb(41 27 99 / 0.55); animation: velo 0.2s; }
 @keyframes aparecer { from { opacity: 0; transform: translateY(1rem) scale(0.97); } }
@@ -496,7 +499,7 @@ dialog::backdrop { background: rgb(41 27 99 / 0.55); animation: velo 0.2s; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
   @view-transition { navigation: none; }
 }
 @media (forced-colors: active) {

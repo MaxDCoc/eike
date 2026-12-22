@@ -39,7 +39,10 @@ SITIO = leer("SITIO", "http://localhost:8000" if EN_DESARROLLO else "").rstrip("
 
 # WhatsApp: "simulada" guarda los mensajes y los muestra en /dev/mensajes.
 MENSAJERIA = leer("MENSAJERIA", "simulada" if EN_DESARROLLO else "")
-CLAVES_POR_DIA = int(leer("CLAVES_POR_DIA", "500"))
+# WhatsApp deja escribirle a 250 personas por día hasta que Meta verifica la empresa: sobra lugar para avisar.
+CLAVES_POR_DIA = int(leer("CLAVES_POR_DIA", "200"))
+# La cabecera donde el hosting pone la dirección real de quien entra. Vacía si no hay nada en el medio.
+CABECERA_IP = leer("CABECERA_IP")
 WHATSAPP_TOKEN = leer("WHATSAPP_TOKEN")
 WHATSAPP_NUMERO_ID = leer("WHATSAPP_NUMERO_ID")
 WHATSAPP_VERSION = leer("WHATSAPP_VERSION", "v27.0")
@@ -60,9 +63,11 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "turnos.seguridad.Salud",
+    "turnos.seguridad.Visitas",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "turnos.seguridad.PoliticaDeContenido",
+    "turnos.seguridad.Actualizaciones",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -116,6 +121,7 @@ AXES_RESET_ON_SUCCESS = True
 AXES_VERBOSE = False
 AXES_ENABLE_ADMIN = False
 AXES_LOCKOUT_CALLABLE = "turnos.vistas.errores.panel_bloqueado"
+AXES_CLIENT_IP_CALLABLE = "turnos.red.direccion"
 
 LANGUAGE_CODE = "es-ar"
 TIME_ZONE = "America/Argentina/Cordoba"
@@ -153,7 +159,8 @@ if not EN_DESARROLLO:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
-    faltan = [n for n in ("SECRET_KEY", "HOSTS", "SITIO", "DATABASE_URL", "MENSAJERIA") if not leer(n)]
+    necesarias = ("SECRET_KEY", "HOSTS", "SITIO", "DATABASE_URL", "MENSAJERIA", "CABECERA_IP")
+    faltan = [n for n in necesarias if not leer(n)]
     if leer("MENSAJERIA") == "meta":
         faltan += [n for n in ("WHATSAPP_TOKEN", "WHATSAPP_NUMERO_ID") if not leer(n)]
     if leer("RESPONSABLE_CONTACTO") == "":

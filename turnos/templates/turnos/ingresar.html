@@ -7,6 +7,7 @@
     <input type="hidden" name="volver" value="{{ volver }}">
     <h1>Ingresar</h1>
     {% if error %}<p class="aviso error" role="alert" id="error">{{ error }}</p>{% endif %}
+    {% if tiene_clave %}<a class="boton ancho claro" href="{% url 'clave' %}">Ya tengo la clave</a>{% endif %}
     <div class="campo">
       <label for="dni">DNI</label>
       <input id="dni" name="dni" value="{{ dni|default:'' }}" inputmode="numeric" autocomplete="username" maxlength="12" required {% if codigo == 'dni_invalido' %}aria-invalid="true" aria-describedby="error" autofocus{% elif not dni %}autofocus{% endif %}>

@@ -4,6 +4,7 @@ import re
 import pytest
 
 from tests.ayudas import crear_cuenta, texto
+from turnos.models import IntentoIngreso
 
 DATOS = {"dni": "12.345.678", "celular": "3777 15 400123"}
 
@@ -112,3 +113,36 @@ def test_registros_limpios(client, mensajes, caplog):
 def test_una_ip_rara_no_rompe(client, mensajes):
     r = client.post("/ingresar", DATOS, headers={"X-Forwarded-For": "no-es-una-ip, 10.0.0.1"})
     assert r.status_code == 302
+
+
+def ip_guardada(client, **cabeceras):
+    IntentoIngreso.objects.all().delete()
+    assert client.post("/ingresar", DATOS, headers=cabeceras).status_code == 302
+    return IntentoIngreso.objects.get().ip
+
+
+def test_nadie_puede_inventar_su_direccion(client, mensajes, settings):
+    """Sin una cabecera de confianza configurada, no se le cree a ninguna."""
+    settings.CABECERA_IP = ""
+    assert ip_guardada(client, X_Forwarded_For="8.8.8.8") == "127.0.0.1"
+    settings.CABECERA_IP = "CF-Connecting-IP"
+    assert ip_guardada(client, X_Forwarded_For="8.8.8.8", CF_Connecting_IP="200.45.1.2") == "200.45.1.2"
+
+
+def test_si_el_hosting_no_dice_la_direccion_no_se_culpa_a_todos_por_igual(client, mensajes, settings):
+    """La única dirección a la vista sería la del intermediario, que es la misma para todo el mundo."""
+    settings.CABECERA_IP = "CF-Connecting-IP"
+    assert ip_guardada(client) is None
+    assert ip_guardada(client, CF_Connecting_IP="cualquiera") is None
+
+
+def test_si_ya_se_mando_una_clave_hay_por_donde_seguir(client, mensajes):
+    client.post("/ingresar", DATOS)
+    r = client.post("/ingresar", DATOS)
+    assert "Ya te mandamos una clave" in texto(r)
+    assert "Ya tengo la clave" in texto(r)
+    assert 'href="/ingresar/clave"' in r.content.decode()
+
+
+def test_sin_haber_pedido_ninguna_no_se_ofrece(client, mensajes):
+    assert "Ya tengo la clave" not in texto(client.get("/ingresar"))

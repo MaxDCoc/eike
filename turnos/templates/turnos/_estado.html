@@ -8,7 +8,7 @@
           <h2>{{ v.agenda.medico_nombre }}</h2>
           <p class="suave">{{ v.agenda.especialidad }}</p>
           <div class="estado {{ v.hoy.clase }}"><p><strong>{{ v.hoy.titulo }}</strong>{% if v.hoy.detalle %} <span>{{ v.hoy.detalle }}</span>{% endif %}</p></div>
-          {% if v.hoy.llamar %}<a class="boton ancho" id="llamar-{{ v.agenda.id }}" href="tel:{{ telefono }}">Llamar al {{ consultorio.telefono }}</a>{% endif %}
+          {% if v.hoy.llamar %}<a class="boton ancho" id="llamar-{{ v.agenda.id }}" href="tel:{{ telefono }}"><span>Llamar al <span class="junto">{{ consultorio.telefono }}</span></span></a>{% endif %}
           {% if v.hoy.adentro %}
           <p class="van">Van por el número <b class="numero" data-numero-de="{{ v.agenda.id }}">{{ v.hoy.adentro }}</b></p>
           <p class="visto">Visto a las {{ v.hoy.jornada.ultimo_movimiento|date:"H:i" }}</p>
@@ -19,9 +19,9 @@
         {% if v.hoy.lugares or v.hoy.abierto %}
         <div class="ticket-talon pila">
           {% for l in v.hoy.lugares %}{% include "turnos/_lugar.html" %}{% endfor %}
-          {% if v.hoy.abierto and not v.hoy.lugares %}
-          <p>La fila es desde las {{ v.hoy.jornada.hora_fila|date:"H:i" }}. La secretaria anota desde las {{ v.hoy.jornada.hora_anotan|date:"H:i" }}.</p>
-          <a class="boton ancho claro" id="aca-{{ v.agenda.id }}" href="{% url 'mostrador' v.hoy.jornada.id %}">Estoy en el consultorio</a>
+          {% if v.hoy.abierto %}
+          {% if not v.hoy.tengo %}<p>La fila es desde las {{ v.hoy.jornada.hora_fila|date:"H:i" }}. La secretaria anota desde las {{ v.hoy.jornada.hora_anotan|date:"H:i" }}.</p>{% endif %}
+          <a class="boton ancho claro" id="aca-{{ v.agenda.id }}" href="{% url 'mostrador' v.hoy.jornada.id %}">{% if v.hoy.tengo %}Anotar a otra persona{% else %}Estoy en el consultorio{% endif %}</a>
           {% endif %}
         </div>
         {% endif %}
@@ -34,16 +34,17 @@
     {% if v.dias %}
     <ul class="fechas">
       {% for d in v.dias %}
-      <li class="fecha{% if not d.se_puede_sacar and not d.lugar %} llena{% endif %}">
+      <li class="fecha{% if not d.se_puede_sacar and not d.tengo %} llena{% endif %}">
         <span class="almanaque" aria-hidden="true"><b>{{ d.jornada.fecha.day }}</b><span>{{ d.mes|slice:":3" }}</span></span>
         <div>
           <strong>{{ d.semana|capfirst }}<span class="resto"> {{ d.jornada.fecha.day }} de {{ d.mes }}</span></strong>
           <small>{{ d.detalle }}</small>
+          {% if d.tengo and d.se_puede_sacar %}<a class="otro" id="otro-{{ d.jornada.id }}" href="{% url 'sacar_turno' d.jornada.id %}">Sacar para otra persona</a>{% endif %}
         </div>
-        {% if d.lugar and not d.lugar.aviso %}
-        <a class="boton chico claro" id="mio-{{ d.jornada.id }}" href="{% url 'mis_turnos' %}">Sos el {{ d.lugar.numero }}</a>
+        {% if d.tengo %}
+        <a class="boton chico claro" id="mio-{{ d.jornada.id }}" href="{% url 'mis_turnos' %}">{{ d.tengo }}</a>
         {% elif d.se_puede_sacar %}
-        <a class="boton chico" id="sacar-{{ d.jornada.id }}" href="{% url 'sacar_turno' d.jornada.id %}" aria-label="Sacar turno para el {{ d.nombre }}">Sacar<span class="solo-pc"> turno</span></a>
+        <a class="boton chico" id="sacar-{{ d.jornada.id }}" href="{% url 'sacar_turno' d.jornada.id %}" aria-label="Sacar turno para el {{ d.nombre }}"><span>Sacar<span class="solo-pc"> turno</span></span></a>
         {% endif %}
       </li>
       {% endfor %}

@@ -29,6 +29,9 @@ def borrar_cuenta(cuenta: Cuenta, ahora: datetime) -> None:
     turnos.filter(por_venir, cancelado_en=None).update(cancelado_en=ahora, motivo=Turno.Motivo.PACIENTE)
     turnos.update(nombre="", cuenta=None)
     IntentoIngreso.objects.filter(dni=cuenta.dni).delete()
+    # Un celular puede ser de varios de la familia: los mensajes se van con la última cuenta.
+    if not Cuenta.objects.filter(celular=cuenta.celular).exclude(pk=cuenta.pk).exists():
+        Mensaje.objects.filter(celular=cuenta.celular).delete()
     cuenta.delete()
 
 

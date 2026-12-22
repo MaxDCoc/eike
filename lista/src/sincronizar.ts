@@ -64,6 +64,15 @@ export class Lista {
   }
   leer = () => this.estado
 
+  /** La lista es de un solo día. Si quedó abierta desde ayer, se va: anotar ahí sería en el día equivocado. */
+  private soltarSiEsDeAyer(): void {
+    const mostrada = this.base ?? this.sinJornada
+    if (!mostrada || mostrada.fecha === this.hoy()) return
+    this.base = this.sinJornada = null
+    this.mostrar()
+    void this.almacen.guardarFoto(this.agendaId, null).catch(() => {})
+  }
+
   private mostrar(cambios: Partial<Estado> = {}) {
     const deHoy = this.pendientes.filter((p) => p.jornada_id === this.base?.jornada_id)
     this.estado = {
@@ -120,6 +129,7 @@ export class Lista {
   // --- Lo que hace la secretaria ---
 
   async anotar(nombre: string): Promise<{ numero: number; nombre: string } | 'sin_nombre' | 'sin_lugar'> {
+    this.soltarSiEsDeAyer()
     if (!this.estado.vista) return 'sin_lugar'
     const op = cola.anotar(this.estado.vista, nombre, this.sello())
     if (typeof op === 'string') return op
@@ -128,16 +138,19 @@ export class Lista {
   }
 
   async siguiente(): Promise<void> {
+    this.soltarSiEsDeAyer()
     const op = this.estado.vista && cola.pasarSiguiente(this.estado.vista, this.sello())
     if (op) await this.registrar(op)
   }
 
   async volver(): Promise<void> {
+    this.soltarSiEsDeAyer()
     const op = this.estado.vista && cola.volver(this.estado.vista, this.sello())
     if (op) await this.registrar(op)
   }
 
   async cancelar(turno: TurnoFoto): Promise<void> {
+    this.soltarSiEsDeAyer()
     await this.registrar(cola.cancelar(turno, this.sello()))
   }
 
@@ -172,11 +185,11 @@ export class Lista {
 
   verDia = (fecha: string) => this.api.foto(this.agendaId, this.equipo, fecha)
 
-  /** Borra los nombres de este equipo. No lo hace si queda algo sin enviar. */
+  /** Borra los nombres de este equipo. No lo hace si queda algo sin enviar, de este médico o de otro. */
   async olvidarTodo(): Promise<boolean> {
     if (this.pendientes.length) return false
+    if (!(await this.almacen.vaciar().catch(() => true))) return false
     this.cerrar()
-    await this.almacen.vaciar(this.agendaId).catch(() => {})
     this.base = null
     this.avisos = []
     this.mostrar()
@@ -207,8 +220,9 @@ export class Lista {
   }
 
   private async unaVuelta(): Promise<void> {
+    this.soltarSiEsDeAyer()
+    const jornada = this.pendientes[0]?.jornada_id
     try {
-      const jornada = this.pendientes[0]?.jornada_id
       if (jornada !== undefined) {
         const lote = this.pendientes.filter((p) => p.jornada_id === jornada).slice(0, POR_ENVIO)
         const { resultados, foto } = await this.api.aplicar(jornada, this.equipo, lote.map((p) => p.op))
@@ -223,10 +237,39 @@ export class Lista {
       this.proximaEspera = CADA
       this.mostrar({ conexion: 'bien', consultada: true })
     } catch (e) {
+      // Solo si lo dice Eike: un 404 del hosting en medio de un cambio de versión no puede borrar a nadie.
+      const noExiste = e instanceof ErrorDeApi && e.codigo === 'no_existe'
+      if (noExiste && jornada !== undefined) {
+        await this.descartar(jornada)
+        this.otraVez = true
+        return
+      }
       this.proximaEspera = REINTENTOS[Math.min(this.fallas, REINTENTOS.length - 1)]!
       this.fallas++
-      const conexion = !(e instanceof ErrorDeApi) ? 'sin_internet' : e.status === 401 ? 'sesion_vencida' : 'falla'
+      const conexion = !(e instanceof ErrorDeApi) ? 'sin_internet' : e.status === 401 || noExiste ? 'sesion_vencida' : 'falla'
       this.mostrar({ conexion })
+    }
+  }
+
+  /** Lo anotado en un día que ya no existe no tiene a dónde ir. Se saca de la cola y se dice de quiénes era. */
+  private async descartar(jornadaId: number): Promise<void> {
+    const suyos = this.pendientes.filter((p) => p.jornada_id === jornadaId)
+    const canceladas = new Set(suyos.flatMap(({ op }) => (op.tipo === 'cancelar' ? [op.turno_id] : [])))
+    const nuevos = suyos.flatMap(({ op }): Aviso[] =>
+      op.tipo !== 'anotar' || canceladas.has(op.id) ? [] : [{
+        id: op.id, agenda_id: this.agendaId, fecha: this.hoy(), tipo: 'dia_borrado',
+        nombre: op.nombre, antes: op.numero, ahora: null,
+      }],
+    )
+    this.pendientes = this.pendientes.filter((p) => p.jornada_id !== jornadaId)
+    if (this.base?.jornada_id === jornadaId) this.base = null
+    this.avisos = [...this.avisos, ...nuevos]
+    this.mostrar()
+    try {
+      await this.almacen.confirmar(this.agendaId, suyos.map((p) => p.orden), null, nuevos)
+      if (!this.base) await this.almacen.guardarFoto(this.agendaId, null)
+    } catch {
+      this.mostrar({ sinGuardar: true })
     }
   }
 
@@ -267,7 +310,7 @@ export class Lista {
       if (!p || p.op.tipo !== 'anotar' || r.estado === 'ok' || canceladas.has(p.op.id)) return []
       return [{
         id: p.op.id, agenda_id: this.agendaId, fecha: p.fecha, tipo: r.estado,
-        nombre: p.op.nombre, antes: p.op.numero, ahora: r.numero ?? null,
+        nombre: p.op.nombre, antes: p.op.numero, ahora: r.estado === 'ya_paso' ? foto.numero_actual : r.numero ?? null,
       }]
     })
     const esDeHoy = foto.fecha === this.hoy()

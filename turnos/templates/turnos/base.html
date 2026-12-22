@@ -46,7 +46,7 @@
             {% endfor %}
             <a href="{% url 'ingresar' %}">Entrar con otro DNI</a>
             <hr>
-            <form method="post" action="{% url 'salir' %}">{% csrf_token %}
+            <form method="post" action="{% url 'salir' %}"{% if sesion.es_secretaria %} data-salir-de-la-lista{% endif %}>{% csrf_token %}
               <input type="hidden" name="cuenta_id" value="{{ sesion.activa.id }}">
               <button>Salir</button>
             </form>
@@ -67,6 +67,16 @@
     {% endif %}
     {% block contenido %}{% endblock %}
   </main>
+  {% if sesion.activa and sesion.es_secretaria %}
+  <dialog id="falta-enviar" aria-labelledby="falta-enviar-titulo">
+    <h2 id="falta-enviar-titulo">Todavía no se puede salir</h2>
+    <p>En este equipo hay anotados sin enviar. Abrí la lista con internet: se envían solos.</p>
+    <div class="acciones">
+      {% for m in sesion.equipo %}{% if m.rol == "secretaria" %}<a class="boton" href="{% url 'lista' m.agenda_id %}">Abrir la lista{% if sesion.equipo|length > 1 %} de {{ m.agenda.medico_nombre }}{% endif %}</a>{% endif %}{% endfor %}
+      <button type="button" class="boton claro" data-cierra>Quedarme</button>
+    </div>
+  </dialog>
+  {% endif %}
   {% block pie %}
   <footer class="pie">
     <div class="centro">

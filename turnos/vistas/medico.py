@@ -14,7 +14,7 @@ from turnos.dominio.confirmacion import confirmada_por, ronda_de
 from turnos.dominio.fechas import MESES, dia_largo, dia_relativo
 from turnos.errores import ErrorDeNegocio
 from turnos.models import Jornada, Membresia
-from turnos.servicios.jornadas import borrar_jornada, crear_jornadas, responder
+from turnos.servicios.jornadas import borrar_jornada, crear_jornadas, por_que_no_se_borra, responder
 from turnos.servicios.links import leer_link
 from turnos.servicios.publico import contar
 from turnos.servicios.turnos import activos
@@ -248,7 +248,8 @@ def calendario(request, agenda_id):
         "minimo": agenda.minimo_para_la_fila(agenda.cupos_total),
         "detalle": detalle,
         "detalle_dia": dia_largo(detalle.fecha).capitalize() if detalle else "",
-        "se_puede_borrar": detalle is not None and detalle.fecha >= hoy and not detalle.dados,
+        "se_puede_borrar": detalle is not None and por_que_no_se_borra(detalle, ahora) is None,
+        "se_puede_avisar": detalle is not None and detalle.fecha >= hoy and not detalle.no_atiende_en,
     }
     return render(request, "turnos/calendario.html", datos)
 
@@ -259,7 +260,7 @@ def borrar(request, jornada_id):
     jornada = get_object_or_404(Jornada, pk=jornada_id)
     ruta = f"{reverse('calendario', args=[jornada.agenda_id])}?mes={jornada.fecha:%Y-%m}"
     try:
-        borrar_jornada(jornada_id)
+        borrar_jornada(jornada_id, reloj.ahora())
     except ErrorDeNegocio as e:
         messages.error(request, e.mensaje)
         return redirect(f"{ruta}&dia={jornada.fecha.isoformat()}")

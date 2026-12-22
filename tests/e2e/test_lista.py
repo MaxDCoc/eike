@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.ayudas import a_las, crear_cuenta
+from tests.e2e.conftest import lista_para_sin_internet
 from turnos.models import Turno
 from turnos.servicios.jornadas import crear_jornada, responder
 from turnos.servicios.lista import tomar_lista
@@ -54,17 +55,6 @@ def llego_al_servidor(p, jornada, cuantos: int):
             return
         p.wait_for_timeout(50)
     raise AssertionError(f"El servidor tiene {en_el_servidor(jornada)}")
-
-
-def lista_para_sin_internet(p):
-    """Espera a que el navegador haya guardado la pantalla."""
-    p.wait_for_function(
-        """async () => {
-            for (const n of await caches.keys())
-                if (await (await caches.open(n)).match(location.pathname)) return !!navigator.serviceWorker.controller
-            return false
-        }"""
-    )
 
 
 def test_anotar_con_enter_deja_todo_listo_para_el_siguiente(lista, jornada):
@@ -303,6 +293,94 @@ def test_otros_dias(lista, agenda):
     expect(lista.get_by_text("Elena Paz")).to_be_visible()
     lista.get_by_role("button", name="Hoy").click()
     expect(campo(lista)).to_be_enabled()
+
+
+def test_si_se_corta_antes_de_contestar_igual_se_puede_anotar(
+    page, base, context, entrar, agenda, jornada, secretaria, tarde
+):
+    """La respuesta puede esperar; la gente de la fila, no."""
+    tomar_por_app(jornada.id, crear_cuenta(5, "Elena Paz"), uuid4(), a_las(11, "15:00"))
+    entrar(secretaria)
+    page.goto(f"{base}/agenda/{agenda.id}/lista")
+    pregunta = page.get_by_role("heading", name="¿El doctor atiende hoy?")
+    expect(pregunta).to_be_visible()
+    lista_para_sin_internet(page)
+    context.set_offline(True)
+    page.reload()
+    expect(campo(page)).to_be_enabled()
+    expect(pregunta).to_have_count(0)
+    expect(filas(page)).to_contain_text(["Elena Paz"])
+    anotar(page, "Ana")
+    expect(page.get_by_text("Sin internet. Seguí anotando: se envía solo cuando vuelva.")).to_be_visible()
+    context.set_offline(False)
+    expect(pregunta).to_be_visible(timeout=12_000)
+    llego_al_servidor(page, jornada, 2)
+
+
+def test_salir_desde_cualquier_pagina_tambien_borra_los_nombres(lista, base, context, jornada):
+    anotar(lista, "Ana")
+    llego_al_servidor(lista, jornada, 1)
+    expect(lista.get_by_text("Todo guardado")).to_be_visible()
+    otra = context.new_page()
+    otra.goto(f"{base}/mis-turnos")
+    assert "Ana" in otra.evaluate(TODO_LO_GUARDADO)
+    otra.get_by_text("Marta S.", exact=True).click()
+    otra.get_by_role("button", name="Salir").click()
+    expect(otra.get_by_role("link", name="Ingresar")).to_be_visible()
+    assert "Ana" not in otra.evaluate(TODO_LO_GUARDADO)
+    # La lista que había quedado abierta en otra pestaña tampoco sigue a la vista.
+    lista.wait_for_url(f"{base}/")
+
+
+def test_salir_desde_otra_pagina_espera_a_lo_que_falta_enviar(lista, base, context, agenda, jornada):
+    lista_para_sin_internet(lista)
+    context.set_offline(True)
+    anotar(lista, "Ana")
+    expect(lista.get_by_text("1 sin enviar", exact=True)).to_be_visible()
+    lista.close()
+    context.set_offline(False)
+    otra = context.new_page()
+    otra.goto(f"{base}/mis-turnos")
+    otra.get_by_text("Marta S.", exact=True).click()
+    otra.get_by_role("button", name="Salir").click()
+    expect(otra.get_by_role("heading", name="Todavía no se puede salir")).to_be_visible()
+    otra.get_by_role("link", name="Abrir la lista").click()
+    expect(otra.get_by_text("Todo guardado")).to_be_visible(timeout=12_000)
+    assert [n for _, n in en_el_servidor(jornada)] == ["Ana"]
+
+
+def test_salir_en_un_equipo_que_nunca_abrio_la_lista(page, base, entrar, secretaria, jornada, tarde):
+    entrar(secretaria)
+    page.goto(f"{base}/mis-turnos")
+    page.get_by_text("Marta S.", exact=True).click()
+    page.get_by_role("button", name="Salir").click()
+    expect(page.get_by_role("link", name="Ingresar")).to_be_visible()
+    assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+
+
+def test_si_le_sacan_el_dia_dice_a_quienes_avisar(lista, context, jornada):
+    context.set_offline(True)
+    anotar(lista, "Ana")
+    anotar(lista, "Beto")
+    expect(lista.get_by_text("2 sin enviar", exact=True)).to_be_visible()
+    jornada.delete()
+    context.set_offline(False)
+    aviso = lista.locator(".aviso", has_text="Este día ya no está en el calendario. Avisales a:")
+    expect(aviso).to_contain_text("Ana, Beto", timeout=12_000)
+    expect(lista.get_by_role("heading", name="Hoy no es día de atención")).to_be_visible()
+
+
+def test_si_su_numero_ya_paso_en_otro_equipo_lo_dice(lista, context, jornada, medico):
+    context.set_offline(True)
+    anotar(lista, "Juan M.")
+    expect(lista.get_by_text("1 sin enviar", exact=True)).to_be_visible()
+    tomar_lista(jornada.id, uuid4(), True, a_las(12, "16:12"))
+    jornada.refresh_from_db()
+    jornada.numero_actual = 4
+    jornada.save()
+    context.set_offline(False)
+    aviso = lista.get_by_text("Juan M. tiene el 1 y ya van por el 4. Fijate si entró.")
+    expect(aviso).to_be_visible(timeout=12_000)
 
 
 TODO_LO_GUARDADO = """async () => {

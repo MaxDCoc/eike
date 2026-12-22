@@ -1,5 +1,4 @@
 from datetime import timedelta
-from ipaddress import ip_address
 from uuid import UUID
 
 from django.conf import settings
@@ -15,21 +14,11 @@ from turnos.errores import ErrorDeNegocio
 from turnos.mensajeria import generador_de_claves, simulada
 from turnos.models import Cuenta, IntentoIngreso, Membresia
 from turnos.numeros import olvidar_numeros
+from turnos.red import direccion
 from turnos.servicios.ingreso import crear_cuenta, solicitar_clave, verificar_clave
 
 PASO = "ingreso"
 SE_RECUERDA = timedelta(minutes=10)
-
-
-def _ip(request) -> str | None:
-    # En producción el pedido llega por un intermediario que agrega la dirección real.
-    reenviada = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-    for valor in (reenviada, request.META.get("REMOTE_ADDR", "")):
-        try:
-            return str(ip_address(valor))
-        except ValueError:
-            continue
-    return None
 
 
 def _texto(request, campo: str) -> str:
@@ -42,6 +31,11 @@ def _intento(request) -> IntentoIngreso | None:
         return IntentoIngreso.objects.filter(pk=UUID(paso["intento"])).first()
     except (KeyError, ValueError):
         return None
+
+
+def _clave_a_mano(request) -> bool:
+    intento = _intento(request)
+    return intento is not None and not intento.verificado_en and reloj.ahora() < intento.vence_en
 
 
 def _para_corregir(request) -> dict:
@@ -81,10 +75,10 @@ def ingresar(request):
         }
         try:
             intento = solicitar_clave(
-                generador_de_claves(), datos["dni"], datos["celular"], _ip(request), reloj.ahora()
+                generador_de_claves(), datos["dni"], datos["celular"], direccion(request), reloj.ahora()
             )
         except ErrorDeNegocio as e:
-            datos |= {"error": e.mensaje, "codigo": e.codigo}
+            datos |= {"error": e.mensaje, "codigo": e.codigo, "tiene_clave": _clave_a_mano(request)}
         else:
             request.session[PASO] = {"intento": str(intento), "volver": datos["volver"]}
             return redirect("clave")

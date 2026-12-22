@@ -81,10 +81,19 @@ export class Almacen {
     await tx.done
   }
 
-  /** Borra los nombres. Queda solo la identidad del equipo. */
-  async vaciar(agendaId: number): Promise<void> {
-    await this.guardarFoto(agendaId, null)
-    await this.quitarAvisos((await this.avisos(agendaId)).map((a) => a.id))
+  /**
+   * Borra los nombres de todos los médicos. Queda solo la identidad del equipo.
+   * Si hay algo sin enviar no toca nada y devuelve `false`.
+   */
+  async vaciar(): Promise<boolean> {
+    const tx = (await this.db).transaction(['pendientes', 'fotos', 'avisos'], 'readwrite')
+    const vacio = (await tx.objectStore('pendientes').count()) === 0
+    if (vacio) {
+      void tx.objectStore('fotos').clear()
+      void tx.objectStore('avisos').clear()
+    }
+    await tx.done
+    return vacio
   }
 
   async todo(): Promise<unknown> {

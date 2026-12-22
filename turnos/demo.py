@@ -73,7 +73,7 @@ def pasos() -> list[dict]:
         ),
         paso(
             "La secretaria anota la fila",
-            "Escribí nombres y apretá Enter: cada uno sale con su número. Cortá el wifi y seguí anotando.",
+            "Escribí nombres y apretá Enter: cada uno sale con su número. Después cortá internet solo en esa pestaña (F12, Red, Sin conexión) y seguí anotando.",
             dia,
             time(16, 5),
             "secretaria",

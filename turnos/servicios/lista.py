@@ -4,7 +4,7 @@ El equipo anota aunque no haya internet y manda después lo que hizo. Acá se ap
 repetir nada y respetando los números que ya le dijo a la gente.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, time
 from uuid import UUID
 
@@ -70,17 +70,15 @@ def foto(jornada: Jornada, ahora: datetime, equipo: UUID | None = None) -> dict:
         "fecha": jornada.fecha.isoformat(),
         "hora_anotan": f"{jornada.hora_anotan:%H:%M}",
         "hora_inicio": f"{jornada.hora_inicio:%H:%M}",
+        # Sin contestar si atiende, la pantalla pregunta. Los turnos viajan igual: si justo se corta
+        # internet, la secretaria tiene que poder anotar.
         "habilitada": habilitada,
         "estado": estado_publico(jornada, confirmaciones, ahora),
         "numero_actual": jornada.numero_actual,
         "llego_en": jornada.llego_en and timezone.localtime(jornada.llego_en).isoformat(),
         "lleva": "este" if la_lleva else "otro" if jornada.equipo_lista else "nadie",
         "codigo_mostrador": "",
-        "turnos": [],
-        "libres_fila": [],
-    }
-    if habilitada:
-        datos["turnos"] = [
+        "turnos": [
             {
                 "id": str(t.id),
                 "clave": str(t.clave_envio),
@@ -90,11 +88,13 @@ def foto(jornada: Jornada, ahora: datetime, equipo: UUID | None = None) -> dict:
                 "estado": _estado_turno(t.numero, jornada.numero_actual),
             }
             for t in activos(jornada.id).order_by("cupo__numero")
-        ]
-        if not jornada.no_atiende_en:
-            datos["libres_fila"] = list(libres_fila(jornada, ahora).values_list("numero", flat=True))
-            if la_lleva and es_hoy:
-                datos["codigo_mostrador"] = jornada.codigo_mostrador
+        ],
+        "libres_fila": [],
+    }
+    if not jornada.no_atiende_en:
+        datos["libres_fila"] = list(libres_fila(jornada, ahora).values_list("numero", flat=True))
+        if habilitada and la_lleva and es_hoy:
+            datos["codigo_mostrador"] = jornada.codigo_mostrador
     return datos
 
 
@@ -110,32 +110,36 @@ def tomar_lista(jornada_id: int, equipo: UUID, forzar: bool, ahora: datetime) ->
         jornada.save(update_fields=["equipo_lista", "lista_vista_en"])
 
 
-def _otro_lugar(jornada: Jornada, ahora: datetime) -> Cupo:
-    """El siguiente libre y, si no queda, uno más al final: a esa persona ya se le dijo que tiene turno."""
-    if cupo := libres_fila(jornada, ahora).first():
+def _otro_lugar(jornada: Jornada, ahora: datetime, ya_dichos: set[int]) -> Cupo:
+    """El siguiente libre y, si no queda, uno más al final: a esa persona ya se le dijo que tiene turno.
+
+    `ya_dichos` son los números de los demás que vienen en el mismo envío. Si se usara uno de esos, un
+    solo choque correría a toda la fila.
+    """
+    if cupo := libres_fila(jornada, ahora).exclude(numero__in=ya_dichos).first():
         return cupo
     ultimo = jornada.cupo_set.order_by("-numero").values_list("numero", flat=True).first() or 0
     return Cupo.objects.create(jornada=jornada, numero=ultimo + 1, canal=Cupo.Canal.FILA)
 
 
-def _anotar(jornada: Jornada, op: Operacion, ahora: datetime) -> Resultado:
+def _anotar(jornada: Jornada, op: Operacion, ahora: datetime, ya_dichos: set[int]) -> Resultado:
     nombre = limpiar_nombre(op.nombre)
     pedido = jornada.cupo_set.filter(numero=op.numero).first()
     estado, cambio = "ok", {}
     if jornada.no_atiende_en:
-        cupo = pedido or _otro_lugar(jornada, ahora)
+        cupo = pedido or _otro_lugar(jornada, ahora, ya_dichos)
         estado = "dia_cancelado"
         cambio = {"cancelado_en": ahora, "motivo": Turno.Motivo.NO_ATIENDE}
     else:
         ocupa = activos(jornada.id).filter(cupo=pedido).first() if pedido else None
         if pedido is None or (ocupa and ocupa.origen != Turno.Origen.MOSTRADOR):
-            cupo = _otro_lugar(jornada, ahora)
+            cupo = _otro_lugar(jornada, ahora, ya_dichos)
             estado = "cambio_numero"
         else:
             cupo = pedido
             if ocupa:
                 ocupa.numero_anterior = ocupa.numero
-                ocupa.cupo = _otro_lugar(jornada, ahora)
+                ocupa.cupo = _otro_lugar(jornada, ahora, ya_dichos)
                 ocupa.save(update_fields=["cupo", "numero_anterior"])
     turno = Turno.objects.create(
         jornada=jornada,
@@ -186,6 +190,9 @@ def aplicar(jornada_id: int, equipo: UUID, operaciones: list[Operacion], ahora: 
         jornada = bloquear(jornada_id)
         inicio_del_dia = en_argentina(jornada.fecha, time(0))
         ya = OperacionAplicada.objects.filter(jornada=jornada).in_bulk([op.id for op in operaciones])
+        ya_dichos = {op.numero for op in operaciones if op.tipo == "anotar" and op.id not in ya}
+        # Hasta dónde hizo pasar este equipo: esos ya entraron aunque otro equipo no los haya visto.
+        entraron = max((op.numero for op in operaciones if op.tipo == "pasar_a"), default=0)
         for op in operaciones:
             if guardada := ya.get(op.id):
                 resultados.append(Resultado(**guardada.resultado))
@@ -194,7 +201,9 @@ def aplicar(jornada_id: int, equipo: UUID, operaciones: list[Operacion], ahora: 
             op = Operacion(op.id, op.tipo, hecha_en, op.numero, op.nombre, op.turno_id)
             try:
                 if op.tipo == "anotar":
-                    r = _anotar(jornada, op, ahora)
+                    r = _anotar(jornada, op, ahora, ya_dichos)
+                    if r.estado == "ok" and entraron < r.numero <= jornada.numero_actual:
+                        r = replace(r, estado="ya_paso")
                 elif op.tipo == "pasar_a":
                     r = _pasar_a(jornada, op, equipo)
                 else:

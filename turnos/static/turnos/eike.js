@@ -31,7 +31,11 @@
   }
 
   let antes = new Map()
-  document.addEventListener('htmx:beforeSwap', () => { antes = numeros() })
+  document.addEventListener('htmx:beforeSwap', (e) => {
+    antes = numeros()
+    // Si justo abrió "No puedo ir", se espera a que decida: reemplazar la página se lo cerraría.
+    if (e.target.matches('[data-vivo]') && e.target.querySelector('details[open]')) e.detail.shouldSwap = false
+  })
   document.addEventListener('htmx:afterSwap', () => {
     for (const nodo of document.querySelectorAll('[data-numero-de]')) {
       const anterior = antes.get(nodo.dataset.numeroDe)
@@ -51,6 +55,44 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && window.htmx) for (const n of document.querySelectorAll('[data-vivo]')) htmx.trigger(n, 'volvio')
   })
+
+  // --- Salir también borra los nombres que la lista de la secretaria guarda en este equipo. ---
+  function abrirLaLista() {
+    return new Promise((listo) => {
+      if (!window.indexedDB) return listo(null)
+      const pedido = indexedDB.open('eike')
+      // Si la base recién se crea, en este equipo nunca hubo lista: no se deja nada.
+      pedido.onupgradeneeded = () => pedido.transaction.abort()
+      pedido.onerror = () => listo(null)
+      pedido.onsuccess = () => listo(pedido.result)
+    })
+  }
+
+  /** Falso si quedan anotados sin enviar: en ese caso no toca nada. */
+  async function borrarNombres() {
+    const db = await abrirLaLista()
+    if (!db) return true
+    return new Promise((listo) => {
+      let sePuede = true
+      const tx = db.transaction(['pendientes', 'fotos', 'avisos'], 'readwrite')
+      const faltan = tx.objectStore('pendientes').count()
+      faltan.onsuccess = () => {
+        sePuede = faltan.result === 0
+        if (sePuede) for (const t of ['fotos', 'avisos']) tx.objectStore(t).clear()
+      }
+      tx.oncomplete = tx.onabort = () => { db.close(); listo(sePuede) }
+    }).catch(() => true)
+  }
+
+  document.addEventListener('submit', async (e) => {
+    const form = e.target
+    if (!form.matches('[data-salir-de-la-lista]')) return
+    e.preventDefault()
+    if (!(await borrarNombres())) return document.getElementById('falta-enviar').showModal()
+    if ('BroadcastChannel' in window) new BroadcastChannel('eike-salir').postMessage('')
+    form.removeAttribute('data-salir-de-la-lista')
+    form.requestSubmit()
+  }, true)
 
   // --- Formularios: un solo envío, con señal de que está trabajando. ---
   document.addEventListener('submit', (e) => {

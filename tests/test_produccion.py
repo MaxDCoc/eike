@@ -17,6 +17,7 @@ COMPLETO = {
     "WHATSAPP_TOKEN": "inventado",
     "WHATSAPP_NUMERO_ID": "1",
     "RESPONSABLE_CONTACTO": "contacto@eike.example",
+    "CABECERA_IP": "CF-Connecting-IP",
 }
 
 
@@ -42,7 +43,9 @@ def test_con_todo_completo_pasa_la_revision_de_seguridad_de_django():
     assert r.returncode == 0, r.stderr
 
 
-@pytest.mark.parametrize("falta", ["SECRET_KEY", "HOSTS", "WHATSAPP_TOKEN", "RESPONSABLE_CONTACTO"])
+@pytest.mark.parametrize(
+    "falta", ["SECRET_KEY", "HOSTS", "WHATSAPP_TOKEN", "RESPONSABLE_CONTACTO", "CABECERA_IP"]
+)
 def test_si_falta_algo_dice_que_falta(falta):
     r = arrancar("check", **{falta: ""})
     assert r.returncode != 0

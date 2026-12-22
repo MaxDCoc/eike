@@ -3,6 +3,7 @@ import { Almacen } from './almacen'
 import { api } from './api'
 import { Pantalla } from './Lista'
 import { registrarTrabajador } from './trabajador'
+import { salirConLasDemas } from './salida'
 import { Lista } from './sincronizar'
 import './lista.css'
 
@@ -15,6 +16,8 @@ const lista = new Lista(agendaId, api, new Almacen())
 const mostrar = (otraPestana: boolean) =>
   pagina.render(<Pantalla lista={lista} medico={medico!} consultorio={consultorio!} marca={marca!} otras={otras} prueba={prueba} otraPestana={otraPestana} />)
 const pagina = createRoot(raiz)
+
+salirConLasDemas()
 
 async function llevar() {
   await lista.cargar()

@@ -142,3 +142,21 @@ def tarde(hora):
     """El martes a las 16:10: la secretaria ya anota y el médico todavía no llegó."""
     hora.valor = a_las(12, "16:10")
     return hora
+
+
+def lista_para_sin_internet(p):
+    """Espera a que el navegador haya guardado la pantalla.
+
+    `wait_for_function` no sirve: con una función asíncrona sigue de largo sin mirar qué contestó.
+    """
+    for _ in range(200):
+        if p.evaluate(
+            """async () => {
+                for (const n of await caches.keys())
+                    if (await (await caches.open(n)).match(location.pathname)) return !!navigator.serviceWorker.controller
+                return false
+            }"""
+        ):
+            return
+        p.wait_for_timeout(50)
+    raise AssertionError("La pantalla no quedó guardada")
